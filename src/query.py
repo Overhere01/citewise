@@ -1,0 +1,212 @@
+"""Answer a question from the ingested SOPs, citing the pages used.
+
+Usage:
+    uv run python src/query.py "How long can cut leafy greens be held at 41°F?"
+
+Run src/ingest.py first. Other code (app.py, eval/run_eval.py) can import
+`ask()` to get the answer and its source chunks.
+"""
+
+import argparse
+import functools
+import json
+import sys
+from dataclasses import dataclass
+
+import settings  # first: puts Hugging Face in offline mode before anything imports it
+
+import ollama
+from llama_index.core import PromptTemplate, QueryBundle, VectorStoreIndex
+from llama_index.core.postprocessor import SentenceTransformerRerank
+from llama_index.core.query_engine import RetrieverQueryEngine
+from llama_index.core.retrievers import QueryFusionRetriever
+from llama_index.core.postprocessor.types import BaseNodePostprocessor
+from llama_index.core.schema import NodeWithScore, TextNode
+from llama_index.core.vector_stores.utils import metadata_dict_to_node
+from llama_index.llms.ollama import Ollama
+from llama_index.retrievers.bm25 import BM25Retriever
+from llama_index.vector_stores.chroma import ChromaVectorStore
+
+TOP_K = 5  # chunks kept after re-ranking; each is expanded to its full page
+CANDIDATES = 20  # excerpts each retriever proposes before fusion
+NO_ANSWER = "The documents provided don't cover this."
+
+QA_PROMPT = PromptTemplate(
+    "You answer questions about standard operating procedures using only the "
+    "excerpts below. Each excerpt begins with its source file and page number.\n"
+    "---------------------\n"
+    "{context_str}\n"
+    "---------------------\n"
+    "Rules:\n"
+    f'- If the excerpts do not contain the answer, reply exactly: "{NO_ANSWER}"\n'
+    "- Use only facts stated in the excerpts. Do not add outside knowledge.\n"
+    "- After each sentence that uses an excerpt, cite its page like [p. 42]. "
+    "If several excerpts state the same fact, cite all their pages like [p. 42, 57].\n"
+    "- Prefer excerpts that state the requirement itself over ones that explain "
+    "its history or rationale.\n"
+    "- Be concise.\n\n"
+    "Question: {query_str}\n"
+    "Answer: "
+)
+
+
+@dataclass
+class Source:
+    source: str
+    page: int
+    score: float
+    text: str
+
+
+@dataclass
+class Answer:
+    text: str
+    sources: list[Source]
+
+
+class IndexMissingError(RuntimeError):
+    pass
+
+
+class PageExpander(BaseNodePostprocessor):
+    """Replace each retrieved chunk with the full text of its page.
+
+    Search works best on small chunks, but a rule can be split across two
+    chunks (e.g. the lead-in in one, the poultry temperature in the next).
+    Giving the LLM the whole page keeps such rules intact. Pages appearing
+    more than once are kept only at their best rank.
+    """
+
+    pages: dict[str, str]
+
+    def _postprocess_nodes(self, nodes, query_bundle=None):
+        seen, out = set(), []
+        for n in nodes:
+            key = f"{n.node.metadata['source']}#p{n.node.metadata['page']}"
+            if key in seen:
+                continue
+            seen.add(key)
+            page = TextNode(
+                text=self.pages.get(key, n.node.get_content()),
+                id_=key,
+                metadata=n.node.metadata,
+                excluded_embed_metadata_keys=n.node.excluded_embed_metadata_keys,
+            )
+            out.append(NodeWithScore(node=page, score=n.score))
+        return out
+
+
+@functools.cache
+def supports_thinking(model: str) -> bool:
+    """Whether Ollama reports a thinking capability for this model (qwen3 and
+    deepseek-r1 do; qwen2.5 does not, and rejects a thinking request)."""
+    return "thinking" in (ollama.Client(host=settings.LLM_BASE_URL).show(model).capabilities or [])
+
+
+def uses_thinking(model: str) -> bool:
+    return settings.LLM_THINKING and supports_thinking(model)
+
+
+def _llm(model: str) -> Ollama:
+    return Ollama(
+        model=model,
+        base_url=settings.LLM_BASE_URL,
+        temperature=0.1,
+        context_window=16384,  # sent to Ollama as num_ctx; fits TOP_K full pages plus thinking
+        request_timeout=600,
+        # Thinking makes qwen3 read conditional rule lists carefully (e.g. which
+        # temperature applies to poultry vs. other meats) at the cost of speed.
+        thinking=uses_thinking(model),
+    )
+
+
+@functools.cache  # built once per process and shared by every model
+def _retrieval():
+    client = settings.chroma_client()
+    if settings.COLLECTION not in [c.name for c in client.list_collections()]:
+        raise IndexMissingError("No index found. Run `uv run python src/ingest.py` first.")
+    if not settings.PAGES_FILE.exists():
+        raise IndexMissingError("Page text missing. Re-run `uv run python src/ingest.py`.")
+    collection = client.get_collection(settings.COLLECTION)
+    store = ChromaVectorStore(chroma_collection=collection)
+    index = VectorStoreIndex.from_vector_store(store, embed_model=settings.embed_model())
+
+    # Hybrid retrieval: meaning-based (vector) search finds paraphrases, keyword
+    # (BM25) search finds exact terms such as "chlorine" or "poultry". Each
+    # proposes CANDIDATES chunks and reciprocal-rank fusion merges the lists.
+    vector = index.as_retriever(similarity_top_k=CANDIDATES)
+    bm25 = BM25Retriever.from_defaults(nodes=_stored_nodes(collection), similarity_top_k=CANDIDATES)
+    retriever = QueryFusionRetriever(
+        [vector, bm25],
+        llm=_llm(settings.LLM_MODEL),  # required by the class, unused with num_queries=1
+        mode="reciprocal_rerank",
+        num_queries=1,  # no LLM query rewriting; just fuse the two rankings
+        similarity_top_k=CANDIDATES,
+        use_async=False,
+    )
+    # A cross-encoder reads the question together with each candidate and
+    # keeps the TOP_K that actually answer it. This is what lifts the rule
+    # text above background discussion of the same topic.
+    rerank = SentenceTransformerRerank(model=settings.RERANK_MODEL, top_n=TOP_K)
+    expand = PageExpander(pages=json.loads(settings.PAGES_FILE.read_text()))
+    return retriever, [rerank, expand]
+
+
+@functools.cache  # one engine per model; the Streamlit app reuses it across questions
+def _query_engine(model: str):
+    retriever, postprocessors = _retrieval()
+    return RetrieverQueryEngine.from_args(
+        retriever, llm=_llm(model), text_qa_template=QA_PROMPT, node_postprocessors=postprocessors
+    )
+
+
+def _stored_nodes(collection) -> list[TextNode]:
+    """Rebuild the chunk nodes from Chroma so BM25 indexes exactly what was ingested."""
+    data = collection.get(include=["metadatas", "documents"])
+    nodes = []
+    for meta, text in zip(data["metadatas"], data["documents"]):
+        node = metadata_dict_to_node(meta)
+        node.set_content(text)
+        nodes.append(node)
+    return nodes
+
+
+def retrieve_nodes(question: str):
+    """The excerpts the LLM would see for this question (after re-ranking)."""
+    return _query_engine(settings.LLM_MODEL).retrieve(QueryBundle(question))
+
+
+def ask(question: str, model: str | None = None) -> Answer:
+    """Answer a question. `model` overrides LLM_MODEL from .env (any Ollama model)."""
+    response = _query_engine(model or settings.LLM_MODEL).query(question)
+    sources = [
+        Source(
+            source=n.node.metadata.get("source", "?"),
+            page=int(n.node.metadata.get("page", 0)),
+            score=n.score or 0.0,
+            text=n.node.get_content(),
+        )
+        for n in response.source_nodes
+    ]
+    return Answer(text=str(response).strip(), sources=sources)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("question", nargs="+", help="the question to ask")
+    parser.add_argument("--model", help=f"Ollama model to answer with (default: {settings.LLM_MODEL})")
+    args = parser.parse_args()
+
+    try:
+        result = ask(" ".join(args.question), model=args.model)
+    except IndexMissingError as e:
+        raise SystemExit(str(e))
+    print(result.text)
+    print("\nRetrieved excerpts:")
+    for s in result.sources:
+        snippet = " ".join(s.text.split())[:100]
+        print(f"  {s.source} p. {s.page}  (score {s.score:.2f})  {snippet}...")
+
+
+if __name__ == "__main__":
+    sys.exit(main())
