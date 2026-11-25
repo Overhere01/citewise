@@ -1,0 +1,151 @@
+# Setup Plan: SOP Assistant on MacBook Pro
+
+Nov 24, 2026
+
+## Summary
+
+Required cost is $0. Everything for this project is free, open-source software that runs locally on the M5 Pro, and a free GitHub account hosts the public repo. The only paid items are optional: Ollama Pro at $20/month for cloud models, or a paid API if you want a stronger judge model for evaluation.
+
+- **What you end up with:** a local model server (Ollama), a Python project managed by uv, PDF parsing (Docling), a vector store (Chroma), a RAG framework (LlamaIndex), evaluation (RAGAS) and a Streamlit UI, all in one GitHub repo.
+- **Setup time:** about 1–2 hours, most of it model downloads. This is my estimate, not a sourced figure.
+- **Privacy:** after the models are downloaded, everything runs offline, so you can test with real documents without sending them anywhere.
+
+## Tools and costs
+
+Prices checked 2026-11-24. Licences are listed only where a source confirmed them.
+
+| Tool or service | Purpose | Cost (USD) | Licence | Needed? |
+| --- | --- | --- | --- | --- |
+| Xcode Command Line Tools | Compilers and git, needed by Homebrew | $0 | Apple | Required |
+| [Homebrew](https://brew.sh/) | macOS package manager | $0 | Open source | Required |
+| [uv](https://docs.astral.sh/uv/getting-started/installation/) | Python versions, virtual env, dependencies | $0 | Open source | Required |
+| [Ollama](https://ollama.com/pricing) | Runs the LLM and embedding models locally | $0 for local use | [MIT](https://en.wikipedia.org/wiki/Ollama) | Required |
+| Open-weight LLM and embedding models (via Ollama) | Answer generation and embeddings | $0 | Varies by model; check each model's licence ([note](https://www.lilachbullock.com/is-ollama-free/)) | Required |
+| [Docling](https://arxiv.org/html/2408.09869v1) | Converts SOP PDFs to Markdown/JSON with layout and tables | $0 | MIT | Required |
+| [Chroma](https://www.trychroma.com/products/chromadb) | Local vector store | $0 self-hosted | Apache 2.0 | Required |
+| LlamaIndex | RAG pipeline: chunking, retrieval, citations | $0 | Open source | Required |
+| [RAGAS](https://security.snyk.io/package/pip/ragas) | Scores faithfulness, answer relevance, context precision | $0 (uses your local judge model) | Apache 2.0 | Required |
+| Streamlit | Chat UI for the demo | $0 | Open source | Required |
+| [GitHub Free](https://docs.github.com/en/get-started/learning-about-github/githubs-plans) | Public repo hosting | $0 | — | Required |
+| VS Code or another editor | Editing | $0 | — | Required (any editor) |
+| [Ollama Pro](https://ollama.com/blog/transparent-pricing) | Larger cloud-hosted models, e.g. a stronger judge for evals | $20/month, includes $60 of monthly usage | — | Optional |
+| Paid LLM API (OpenAI, Anthropic, etc.) | Alternative cloud judge model | Per-token; not priced here | — | Optional |
+
+**Total required: $0.** Optional upgrades start at $20/month and can be cancelled anytime ([Ollama pricing](https://ollama.com/pricing)).
+
+### AI coding tools you already have
+
+You already pay for these, so they add $0 to this project.
+
+| Tool | Use it for | Keep it away from |
+| --- | --- | --- |
+| Claude Code (terminal, in the repo) | Scaffolding `ingest.py`, `query.py`, `app.py` and `run_eval.py`; debugging install errors; drafting the README; a `CLAUDE.md` file recording repo conventions (uv, `.env` settings, no private documents) | Writing the eval questions and expected answers |
+| GitHub Copilot (VS Code) | Inline completions while you edit, and commit and PR descriptions | Writing the eval questions and expected answers |
+
+Write the 50 eval questions yourself. If an AI tool writes the test set, the scores partly measure the tool rather than your assistant. Add a short "How this was built" note to the README saying which AI tools you used. Make sure you can explain every file in an interview.
+
+## Installation steps
+
+Run these in Terminal, in order.
+
+1. **Install Xcode Command Line Tools** (also gives you git):
+
+   ```bash
+   xcode-select --install
+   ```
+2. **Install Homebrew**, using the official command from [brew.sh](https://brew.sh/). The installer asks for your admin password; run `brew doctor` afterwards to check it.
+
+   ```bash
+   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+   ```
+3. **Install uv and GitHub CLI**:
+
+   ```bash
+   brew install uv gh
+   uv python install 3.12
+   gh auth login
+   ```
+4. **Install Ollama.** Download the macOS app from [ollama.com](https://ollama.com), or run `brew install ollama`, then start it.
+5. **Pull models.** You need one instruct model for answers and judging, and one embedding model. The tags below are examples; check [ollama.com/library](https://ollama.com/library) for current names and licences.
+
+   ```bash
+   ollama pull qwen3:8b          # answer + judge model (example)
+   ollama pull nomic-embed-text  # embeddings
+   ollama run qwen3:8b "Say hello"  # smoke test
+   ```
+6. **Create the project and install Python packages**:
+
+   ```bash
+   mkdir sop-assistant && cd sop-assistant
+   git init
+   uv init --python 3.12
+   uv add llama-index llama-index-llms-ollama llama-index-embeddings-ollama \
+          llama-index-vector-stores-chroma chromadb docling ragas \
+          streamlit python-dotenv
+   ```
+7. **Pin and record the environment.** uv writes `pyproject.toml` and `uv.lock`; commit both so anyone can reproduce your setup with `uv sync`.
+8. **Create the GitHub repo**:
+
+   ```bash
+   gh repo create sop-assistant --public --source=. --push
+   ```
+
+## Project setup
+
+**Repo layout**
+
+```
+sop-assistant/
+├── data/raw/          # source PDFs (public documents only)
+├── data/processed/    # Docling Markdown output
+├── src/ingest.py      # parse, chunk, embed, store in Chroma
+├── src/query.py       # retrieve + answer with page citations
+├── eval/questions.jsonl  # test set: question, expected answer, source page
+├── eval/run_eval.py   # RAGAS scoring, writes eval/results.md
+├── app.py             # Streamlit chat UI
+├── .env.example       # model and endpoint settings
+└── README.md
+```
+
+**Config (`.env`)** keeps the hardware choice out of the code, so the optional cloud path is a settings change:
+
+```
+LLM_BASE_URL=http://localhost:11434
+LLM_MODEL=qwen3:8b
+EMBED_MODEL=nomic-embed-text
+CHROMA_PATH=./chroma_db
+```
+
+**Test corpus:** use a public document you can publish alongside the repo. The [FDA Food Code](https://www.fda.gov/food/retail-food-protection/fda-food-code) is a long, structured, operations-style manual. Don't use work or customer documents in a public repo.
+
+**Eval set:** write 50 questions by hand, each with the expected answer and source page. Include about 10 that the manual cannot answer, so you can measure whether the assistant correctly refuses.
+
+**Add to `.gitignore`:** `.env`, `chroma_db/`, `.venv/`.
+
+## Verification checklist
+
+- [ ] `brew doctor` reports no blocking errors
+- [ ] `uv --version` and `uv run python --version` (3.12) both work
+- [ ] `ollama list` shows the LLM and embedding model
+- [ ] `curl http://localhost:11434/api/tags` returns JSON (local API is up)
+- [ ] `uv run python -c "import docling, chromadb, llama_index, ragas, streamlit"` runs with no errors
+- [ ] Docling converts one PDF from `data/raw/` to Markdown
+- [ ] Ingest creates a populated `chroma_db/` folder
+- [ ] One test question returns an answer with a page citation
+- [ ] With Wi-Fi off, the test question still works (confirms fully local)
+- [ ] `gh repo view` shows the public repo with `pyproject.toml` and `uv.lock` committed
+
+## Sources
+
+- [Homebrew](https://brew.sh/): install command and supported macOS versions
+- [uv installation docs (Astral)](https://docs.astral.sh/uv/getting-started/installation/)
+- [Ollama pricing](https://ollama.com/pricing) and [Ollama transparent pricing announcement, 2026-08-31](https://ollama.com/blog/transparent-pricing)
+- [Ollama on Wikipedia](https://en.wikipedia.org/wiki/Ollama): MIT licence
+- [Is Ollama free? (Lilach Bullock)](https://www.lilachbullock.com/is-ollama-free/): model licences differ from Ollama's
+- [Docling Technical Report, IBM Research](https://arxiv.org/html/2408.09869v1): MIT licence, runs locally
+- [Chroma product page](https://www.trychroma.com/products/chromadb): Apache 2.0
+- [RAGAS on Snyk](https://security.snyk.io/package/pip/ragas): Apache 2.0
+- [About GitHub's plans](https://docs.github.com/en/get-started/learning-about-github/githubs-plans): GitHub Free
+- [FDA Food Code](https://www.fda.gov/food/retail-food-protection/fda-food-code): suggested test corpus
+
+Licences for LlamaIndex, Streamlit and VS Code were not confirmed in this session; check each project's repository before publishing.

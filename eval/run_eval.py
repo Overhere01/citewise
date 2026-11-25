@@ -32,7 +32,7 @@ EVAL_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(EVAL_DIR.parent / "src"))
 
 import settings  # noqa: E402
-from query import NO_ANSWER, ask, uses_thinking  # noqa: E402
+from query import NO_ANSWER, Answer, ask, uses_thinking  # noqa: E402
 
 RUNS_DIR = EVAL_DIR / "runs"
 RESULTS_FILE = EVAL_DIR / "results.md"
@@ -74,7 +74,13 @@ def answer_all(questions: list[dict], model: str) -> list[dict]:
     results = []
     for i, q in enumerate(questions, start=1):
         start = time.perf_counter()
-        a = ask(q["question"], model=model)
+        try:
+            a = ask(q["question"], model=model)
+            error = None
+        except Exception as e:  # e.g. a model still thinking at the request timeout
+            a = Answer(text="", sources=[])
+            error = f"{type(e).__name__}: {e}"[:200]
+            print(f"    answer failed: {error}")
         seconds = time.perf_counter() - start
         pages = accepted_pages(q)
         retrieved = [s.page for s in a.sources]
@@ -84,6 +90,7 @@ def answer_all(questions: list[dict], model: str) -> list[dict]:
             "expected_answer": q.get("expected_answer"),
             "source_pages": pages,
             "answerable": bool(pages),
+            "error": error,
             "answer": a.text,
             "seconds": round(seconds, 1),
             "retrieved_pages": retrieved,
@@ -129,7 +136,7 @@ async def judge_all(results: list[dict]) -> None:
     for i, r in enumerate(results, start=1):
         r["faithfulness"] = r["answer_relevancy"] = r["context_precision"] = None
         r["judge_errors"] = 0
-        if not r["answerable"]:
+        if not r["answerable"] or r["error"]:  # nothing to judge without an answer
             continue
         q, ctx = r["question"], r["contexts"]
         if not r["refused"]:  # a refusal has no claims to check
@@ -167,6 +174,7 @@ def summarize(results: list[dict]) -> dict:
         "false_refusal_rate": rate(r["refused"] for r in ans),
         "median_seconds": round(statistics.median(r["seconds"] for r in results), 1),
         "judge_errors": sum(r["judge_errors"] for r in results),
+        "answer_errors": sum(1 for r in results if r["error"]),
     }
 
 
@@ -180,8 +188,10 @@ def pages(r: dict, key: str = "source_pages") -> str:
     return ", ".join(str(p) for p in r[key])
 
 
-def write_results_md() -> None:
-    runs = sorted((json.loads(p.read_text()) for p in RUNS_DIR.glob("*.json")),
+def write_results_md(runs_dir: Path = RUNS_DIR) -> Path:
+    """Rebuild the comparison table: eval/results.md for eval/runs/, else results.md inside runs_dir."""
+    results_file = RESULTS_FILE if runs_dir.resolve() == RUNS_DIR.resolve() else runs_dir / "results.md"
+    runs = sorted((json.loads(p.read_text()) for p in runs_dir.glob("*.json")),
                   key=lambda r: r["run"]["started"], reverse=True)
     lines = [
         "# Eval results",
@@ -207,6 +217,7 @@ def write_results_md() -> None:
         latest = runs[0]
         misses = [
             (r, why) for r in latest["results"] for why in [
+                f"no answer ({r['error']})" if r.get("error") else
                 "should have refused" if not r["answerable"] and not r["refused"] else
                 "refused an answerable question" if r["answerable"] and r["refused"] else
                 f"p. {pages(r)} not retrieved" if r["answerable"] and not r["retrieval_hit"] else
@@ -217,7 +228,8 @@ def write_results_md() -> None:
         ]
         lines += ["", f"## Misses in the latest run ({latest['run']['model']})", ""]
         lines += [f"- {why}: {r['question']}" for r, why in misses] or ["None."]
-    RESULTS_FILE.write_text("\n".join(lines) + "\n")
+    results_file.write_text("\n".join(lines) + "\n")
+    return results_file
 
 
 def main() -> None:
@@ -225,6 +237,8 @@ def main() -> None:
     parser.add_argument("--model", default=settings.LLM_MODEL, help=f"answer model (default: {settings.LLM_MODEL})")
     parser.add_argument("--questions", type=Path, default=EVAL_DIR / "questions.jsonl", help="question file")
     parser.add_argument("--limit", type=int, help="only the first N questions")
+    parser.add_argument("--runs-dir", type=Path, default=RUNS_DIR,
+                        help="where to save runs (default eval/runs/); use another folder for trial runs")
     args = parser.parse_args()
 
     questions = load_questions(args.questions, args.limit)
@@ -246,13 +260,13 @@ def main() -> None:
     summary = summarize(results)
     for r in results:
         r.pop("contexts")  # full page text; too bulky to keep in the run file
-    RUNS_DIR.mkdir(exist_ok=True)
-    run_file = RUNS_DIR / f"{started:%Y%m%d-%H%M%S}_{re.sub(r'[^A-Za-z0-9.-]', '_', args.model)}.json"
+    args.runs_dir.mkdir(parents=True, exist_ok=True)
+    run_file = args.runs_dir / f"{started:%Y%m%d-%H%M%S}_{re.sub(r'[^A-Za-z0-9.-]', '_', args.model)}.json"
     run_file.write_text(json.dumps({"run": meta, "summary": summary, "results": results}, indent=2))
-    write_results_md()
+    results_file = write_results_md(args.runs_dir)
 
     print(json.dumps(summary, indent=2))
-    print(f"Saved {run_file.relative_to(EVAL_DIR.parent)}; updated {RESULTS_FILE.relative_to(EVAL_DIR.parent)}")
+    print(f"Saved {run_file}; updated {results_file}")
 
 
 if __name__ == "__main__":
