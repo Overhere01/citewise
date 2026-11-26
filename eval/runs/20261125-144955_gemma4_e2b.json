@@ -1,0 +1,1420 @@
+{
+  "run": {
+    "started": "2026-11-25T14:49:55",
+    "model": "gemma4:e2b",
+    "thinking": true,
+    "judge": "qwen3:8b",
+    "embed_model": "nomic-embed-text",
+    "rerank_model": "cross-encoder/ms-marco-MiniLM-L-6-v2",
+    "questions_file": "eval/questions.jsonl"
+  },
+  "summary": {
+    "questions": 50,
+    "answerable": 40,
+    "unanswerable": 10,
+    "faithfulness": 0.814,
+    "answer_relevancy": 0.795,
+    "context_precision": 0.768,
+    "retrieval_hit_rate": 0.725,
+    "citation_hit_rate": 0.525,
+    "correct_refusal_rate": 1.0,
+    "false_refusal_rate": 0.025,
+    "median_seconds": 3.2,
+    "judge_errors": 8,
+    "answer_errors": 0
+  },
+  "results": [
+    {
+      "question": "How long must food employees wash their hands?",
+      "expected_answer": "At least 20 seconds, using a cleaning compound in a handwashing sink.",
+      "source_pages": [
+        67
+      ],
+      "answerable": true,
+      "error": null,
+      "answer": "FOOD EMPLOYEES shall rub together vigorously for at least 10 to 15 seconds while cleaning their hands and exposed portions of their arms [p. 67].",
+      "seconds": 14.6,
+      "retrieved_pages": [
+        67,
+        82,
+        408,
+        66,
+        68
+      ],
+      "cited_pages": [
+        67
+      ],
+      "retrieval_hit": true,
+      "citation_hit": true,
+      "refused": false,
+      "faithfulness": 0.0,
+      "answer_relevancy": 0.824,
+      "context_precision": 1.0,
+      "judge_errors": 0
+    },
+    {
+      "question": "Do staff need to wash their hands after using the restroom?",
+      "expected_answer": "Yes. Food employees must clean their hands and exposed arms after using the toilet room.",
+      "source_pages": [
+        68
+      ],
+      "answerable": true,
+      "error": null,
+      "answer": "*FOOD EMPLOYEES shall clean their hands... after using the toilet room* [p. 68].",
+      "seconds": 2.2,
+      "retrieved_pages": [
+        68,
+        439,
+        408,
+        407
+      ],
+      "cited_pages": [
+        68
+      ],
+      "retrieval_hit": true,
+      "citation_hit": true,
+      "refused": false,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.695,
+      "context_precision": 1.0,
+      "judge_errors": 0
+    },
+    {
+      "question": "Can kitchen staff wear rings or bracelets while preparing food?",
+      "expected_answer": "No jewelry on the arms and hands while preparing food, except a plain ring such as a wedding band (and a medically necessary device covered by the ADA).",
+      "source_pages": [
+        70
+      ],
+      "answerable": true,
+      "error": null,
+      "answer": "Generally, food employees may not wear jewelry on their arms and hands while preparing food [p. 70, 717]. However, exceptions exist:\n\n*   A plain ring, such as a wedding band, may be worn [p. 70, 717].\n*   An individual with a disability covered under the Americans with Disabilities Act may be allowed to wear a medically necessary device that can be kept clean and worn in a manner that prevents potential contamination [p. 70, 717].\nIf a medical alert bracelet is medically necessary, alternatives may be explored, such as wearing medical alert information in the form of a necklace or anklet [p. 413].",
+      "seconds": 4.3,
+      "retrieved_pages": [
+        70,
+        413,
+        717,
+        71,
+        414
+      ],
+      "cited_pages": [
+        70,
+        413,
+        717
+      ],
+      "retrieval_hit": true,
+      "citation_hit": true,
+      "refused": false,
+      "faithfulness": 0.75,
+      "answer_relevancy": 0.765,
+      "context_precision": 1.0,
+      "judge_errors": 0
+    },
+    {
+      "question": "Can a cook wear nail polish while working with exposed food?",
+      "expected_answer": "Not unless wearing intact gloves in good repair; the same applies to artificial fingernails.",
+      "source_pages": [
+        69,
+        70
+      ],
+      "answerable": true,
+      "error": null,
+      "answer": "Unless wearing intact gloves in good repair, a food employee may not wear fingernail polish or artificial fingernails when working with exposed food [p. 70].",
+      "seconds": 1.9,
+      "retrieved_pages": [
+        70,
+        71,
+        81,
+        68,
+        414
+      ],
+      "cited_pages": [
+        70
+      ],
+      "retrieval_hit": true,
+      "citation_hit": true,
+      "refused": false,
+      "faithfulness": null,
+      "answer_relevancy": 0.824,
+      "context_precision": 1.0,
+      "judge_errors": 1
+    },
+    {
+      "question": "What kind of hair covering do food employees need?",
+      "expected_answer": "Hair restraints such as hats, hair coverings or nets, beard restraints, and clothing that covers body hair, worn to keep hair from contacting exposed food.",
+      "source_pages": [
+        71
+      ],
+      "answerable": true,
+      "error": null,
+      "answer": "*FOOD EMPLOYEES shall wear hair restraints such as hats, hair coverings or nets, beard restraints, and clothing that covers body hair, that are designed and worn to effectively keep their hair from contacting exposed *FOOD; clean *EQUIPMENT, *UTENSILS, and *LINENS; and unwrapped *SINGLE-SERVICE and *SINGLE-USE ARTICLES [p. 71].",
+      "seconds": 2.7,
+      "retrieved_pages": [
+        71,
+        414,
+        70,
+        369,
+        68
+      ],
+      "cited_pages": [
+        71
+      ],
+      "retrieval_hit": true,
+      "citation_hit": true,
+      "refused": false,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.858,
+      "context_precision": 1.0,
+      "judge_errors": 0
+    },
+    {
+      "question": "Can employees drink from a cup at their workstation?",
+      "expected_answer": "Only from a closed beverage container handled so it doesn't contaminate their hands, the container, or exposed food and equipment; otherwise only in designated areas.",
+      "source_pages": [
+        70
+      ],
+      "answerable": true,
+      "error": null,
+      "answer": "A food employee may drink from a closed beverage container if the container is handled to prevent contamination of the employee's hands, the container, and exposed food, clean equipment, utensils, linens, and unwrapped single-service and single-use articles [p. 414, 70].",
+      "seconds": 4.8,
+      "retrieved_pages": [
+        87,
+        441,
+        414,
+        535,
+        70
+      ],
+      "cited_pages": [
+        70,
+        414
+      ],
+      "retrieval_hit": true,
+      "citation_hit": true,
+      "refused": false,
+      "faithfulness": null,
+      "answer_relevancy": 0.759,
+      "context_precision": 0.367,
+      "judge_errors": 1
+    },
+    {
+      "question": "Does the person in charge need a food safety certification?",
+      "expected_answer": "Yes. The person in charge must be a certified food protection manager who passed a test in an accredited program (some minimal-risk establishments can be exempted).",
+      "source_pages": [
+        53
+      ],
+      "answerable": true,
+      "error": null,
+      "answer": "The *PERSON IN CHARGE* shall be a certified *FOOD protection manager who has shown proficiency of required information through passing a test that is part of an *ACCREDITED PROGRAM [p. 52]. A *PERSON IN CHARGE* who demonstrates knowledge by being a *FOOD protection manager that is certified by a *FOOD protection manager certification program that is evaluated and listed by a Conference for Food Protection-recognized accrediting agency is deemed to comply with \u00a7 2-102.12 [p. 54].",
+      "seconds": 3.9,
+      "retrieved_pages": [
+        53,
+        52,
+        54,
+        609,
+        358
+      ],
+      "cited_pages": [
+        52,
+        54
+      ],
+      "retrieval_hit": true,
+      "citation_hit": false,
+      "refused": false,
+      "faithfulness": null,
+      "answer_relevancy": 0.874,
+      "context_precision": 0.95,
+      "judge_errors": 1
+    },
+    {
+      "question": "What symptoms must food employees report to the person in charge?",
+      "expected_answer": "Vomiting, diarrhea, jaundice, sore throat with fever, or a lesion containing pus (such as a boil or infected wound) that is open or draining.",
+      "source_pages": [
+        56,
+        72
+      ],
+      "answerable": true,
+      "error": null,
+      "answer": "Food employees and conditional employees shall report a listed Diagnosis with symptoms immediately to the person in charge [p. 389, 393, 397, 400].",
+      "seconds": 3.6,
+      "retrieved_pages": [
+        389,
+        393,
+        397,
+        400,
+        387
+      ],
+      "cited_pages": [
+        389,
+        393,
+        397,
+        400
+      ],
+      "retrieval_hit": false,
+      "citation_hit": false,
+      "refused": false,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.884,
+      "context_precision": 0.0,
+      "judge_errors": 0
+    },
+    {
+      "question": "What should the person in charge do if a food employee is vomiting or has diarrhea?",
+      "expected_answer": "Exclude the employee from the food establishment, unless the symptom is from a noninfectious condition.",
+      "source_pages": [
+        59
+      ],
+      "answerable": true,
+      "error": null,
+      "answer": "The Person in Charge must ensure that written procedures are in place for employees to follow when responding to vomiting or diarrheal events that involve the discharge of vomitus or fecal matter onto surfaces (2-502.11).\n\nThe Person in Charge must require food employees and conditional employees to report information about their health and activities as they relate to diseases that are transmissible through food (2-201.11(A)).\n\nExclusion is necessary for food employees symptomatic with diarrhea, vomiting, or jaundice, or suffering from a disease likely to be transmitted through contamination of food (2-201.12). However, if the food employee is suffering from vomiting or diarrhea symptoms, and the condition is from a non-infectious condition, such as Crohn's disease or an illness during early stages of a pregnancy, the food employee may remain working in a full capacity if they can substantiate that the symptom is from a noninfectious condition by providing medical documentation (2-201.12).\n\nIf a food employee reports a diagnosis with a listed pathogen, the first question the food manager should ask is if the employee is currently having any symptoms (2-201.11).",
+      "seconds": 4.5,
+      "retrieved_pages": [
+        72,
+        383,
+        56,
+        369,
+        367
+      ],
+      "cited_pages": [],
+      "retrieval_hit": false,
+      "citation_hit": false,
+      "refused": false,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.844,
+      "context_precision": 1.0,
+      "judge_errors": 0
+    },
+    {
+      "question": "What temperature must hot food be held at?",
+      "expected_answer": "57\u00b0C (135\u00b0F) or above (certain roasts may be held at 54\u00b0C / 130\u00b0F or above).",
+      "source_pages": [
+        100
+      ],
+      "answerable": true,
+      "error": null,
+      "answer": "The requirements for hot holding vary depending on the type of food and preparation method. For time/temperature control for safety food, it shall be maintained at 57\u00b0C (135\u00b0F) or above, except roasts cooked to a temperature and for a time specified in \u00a7 3-401.11(B) or reheated as specified in \u00a7 3-403.11(E) may be held at a temperature of 54\u00b0C (130\u00b0F) or above [p. 100]. Additionally, time/temperature control for safety food may be maintained at 5\u00b0C (41\u00b0F) or less [p. 100].",
+      "seconds": 4.9,
+      "retrieved_pages": [
+        478,
+        461,
+        94,
+        96,
+        100
+      ],
+      "cited_pages": [
+        100
+      ],
+      "retrieval_hit": true,
+      "citation_hit": true,
+      "refused": false,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.868,
+      "context_precision": 0.679,
+      "judge_errors": 0
+    },
+    {
+      "question": "How cold must refrigerated food that needs temperature control be kept?",
+      "expected_answer": "5\u00b0C (41\u00b0F) or less.",
+      "source_pages": [
+        100
+      ],
+      "answerable": true,
+      "error": null,
+      "answer": "Refrigerated food that needs temperature control must be maintained at 5\u00b0C (41\u00b0F) or less [p. 100].\n\nAdditionally, certain foods may be stored at a temperature of 7\u00b0C (45\u00b0F) or less [p. 100]. Frozen food that is slacked to moderate the temperature shall be held under refrigeration that maintains the food temperature at 5\u00b0C (41\u00b0F) or less [p. 636].",
+      "seconds": 4.5,
+      "retrieved_pages": [
+        479,
+        97,
+        636,
+        100,
+        711
+      ],
+      "cited_pages": [
+        100,
+        636
+      ],
+      "retrieval_hit": true,
+      "citation_hit": true,
+      "refused": false,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.936,
+      "context_precision": 1.0,
+      "judge_errors": 0
+    },
+    {
+      "question": "What temperature must chicken be cooked to?",
+      "expected_answer": "74\u00b0C (165\u00b0F) or above for less than 1 second (instantaneous).",
+      "source_pages": [
+        91
+      ],
+      "answerable": true,
+      "error": null,
+      "answer": "The documents provided don't cover this.",
+      "seconds": 2.8,
+      "retrieved_pages": [
+        711,
+        456,
+        643,
+        457
+      ],
+      "cited_pages": [],
+      "retrieval_hit": false,
+      "citation_hit": false,
+      "refused": true,
+      "faithfulness": null,
+      "answer_relevancy": null,
+      "context_precision": 0.333,
+      "judge_errors": 0
+    },
+    {
+      "question": "What internal temperature and time are required for hamburgers?",
+      "expected_answer": "68\u00b0C (155\u00b0F) for 17 seconds (non-intact meats), or an equivalent time and temperature from the code's chart.",
+      "source_pages": [
+        91
+      ],
+      "answerable": true,
+      "error": null,
+      "answer": "Hamburgers with uniform thickness and weight are not all reaching a safe cooking temperature in a given time [p. 624]. Cooking hamburger to 158\u00b0F for less than one second is considered an adequate cook [p. 459].",
+      "seconds": 3.2,
+      "retrieved_pages": [
+        614,
+        459,
+        624,
+        613
+      ],
+      "cited_pages": [
+        459,
+        624
+      ],
+      "retrieval_hit": false,
+      "citation_hit": false,
+      "refused": false,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.824,
+      "context_precision": 0.5,
+      "judge_errors": 0
+    },
+    {
+      "question": "How should raw meat be cooked in a microwave?",
+      "expected_answer": "Rotated or stirred, covered, heated to at least 74\u00b0C (165\u00b0F) in all parts, then left to stand covered for 2 minutes.",
+      "source_pages": [
+        93,
+        94
+      ],
+      "answerable": true,
+      "error": null,
+      "answer": "Raw animal foods cooked in a microwave oven shall be:\n\n*   Rotated or stirred throughout or midway during cooking to compensate for uneven distribution of heat [p. 461].\n*   Covered to retain surface moisture [p. 461].\n*   Heated to a temperature of at least 74\u00b0C (165\u00b0F) in all parts of the food [p. 461].\n\nTo achieve comparable lethality, it is critical to measure and ensure that the final temperature reaches 74\u00b0C (165\u00b0F) throughout the food, as cold spots may exist [p. 461]. Since cold spots may exist, it is critical to measure the food temperature at multiple sites when the food is removed from the oven and then allow the food to stand covered for two minutes post microwave heating to allow thermal equalization and exposure [p. 461].\n\nAdditionally, raw animal foods must be cooked to a temperature and time that complies with one of the following methods based on the food being cooked [p. 692]:\n\n*   63\u00b0C (145\u00b0F) or above for 15 seconds for raw eggs prepared for immediate service [p. 692].\n*   68\u00b0C (155\u00b0F) for 17 seconds or the temperature specified in the chart for certain fish and game animals [p. 692].\n*   74\u00b0C (165\u00b0F) or above for less than 1 second (instantaneous) for poultry, stuffed items, or certain game animals [p. 692].",
+      "seconds": 5.4,
+      "retrieved_pages": [
+        93,
+        461,
+        91,
+        692
+      ],
+      "cited_pages": [
+        461,
+        692
+      ],
+      "retrieval_hit": true,
+      "citation_hit": false,
+      "refused": false,
+      "faithfulness": 0.571,
+      "answer_relevancy": 0.809,
+      "context_precision": 1.0,
+      "judge_errors": 0
+    },
+    {
+      "question": "To what temperature must cooked and cooled food be reheated for hot holding?",
+      "expected_answer": "All parts must reach at least 74\u00b0C (165\u00b0F) for 15 seconds.",
+      "source_pages": [
+        96
+      ],
+      "answerable": true,
+      "error": null,
+      "answer": "Cooked and refrigerated food that is cooked, cooled, and reheated for hot holding shall be reheated so that all parts of the food reach a temperature of at least 74 \u00b0C (165\u00b0F) for 15 seconds [p. 96]. Additionally, ready-to-eat time/temperature control for safety food that has been commercially processed and packaged in a food processing plant inspected by the regulatory authority shall be heated to a temperature of at least 57\u00b0C (135\u00b0F) when being reheated for hot holding [p. 96].",
+      "seconds": 4.0,
+      "retrieved_pages": [
+        96,
+        461,
+        94,
+        692,
+        617
+      ],
+      "cited_pages": [
+        96
+      ],
+      "retrieval_hit": true,
+      "citation_hit": true,
+      "refused": false,
+      "faithfulness": 0.5,
+      "answer_relevancy": 0.95,
+      "context_precision": 0.7,
+      "judge_errors": 0
+    },
+    {
+      "question": "How quickly must cooked food be cooled?",
+      "expected_answer": "From 57\u00b0C (135\u00b0F) to 21\u00b0C (70\u00b0F) within 2 hours, and to 5\u00b0C (41\u00b0F) or less within a total of 6 hours.",
+      "source_pages": [
+        98,
+        99
+      ],
+      "answerable": true,
+      "error": null,
+      "answer": "Cooked hot food may be reheated to 165 \u00baF for 15 seconds and the cooling process started again using a different cooling method if the food is above 70 \u00baF and two hours or less into the cooling process [p. 617]. Cooked hot food should be discarded immediately if the food is above 70 \u00baF and more than two hours into the cooling process, or above 41 \u00baF and more than six hours into the cooling process [p. 617].\n\nA different, more accelerated, cooling method may be used for prepared ready-to-eat foods if the food is above 41\u00baF and less than four hours into the cooling process; however, such foods should be discarded if the food is above 41\u00baF and more than four hours into the cooling process [p. 617].\n\nTIME/TEMPERATURE CONTROL FOR SAFETY FOOD shall be cooled within four hours to 5\u00b0C (41\u00b0F) or less if prepared from ingredients at ambient temperature, such as reconstituted FOODS and canned tuna [p. 99]. Except as specified under \u00b6 (D) of this section, a TIME/TEMPERATURE CONTROL FOR SAFETY FOOD received in compliance with LAWS allowing a temperature above 5\u00b0C (41\u00b0F) during shipment from the supplier shall be cooled within four hours to 5\u00b0C (41\u00b0F) or less [p. 99].\n\nAdditionally, the total time product temperature is between 50\u00baF and 130\u00baF should be six hours or less [p. 457].",
+      "seconds": 4.2,
+      "retrieved_pages": [
+        617,
+        94,
+        99,
+        457
+      ],
+      "cited_pages": [
+        99,
+        457,
+        617
+      ],
+      "retrieval_hit": true,
+      "citation_hit": true,
+      "refused": false,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.727,
+      "context_precision": 1.0,
+      "judge_errors": 0
+    },
+    {
+      "question": "How fast must tuna salad made from room-temperature ingredients be cooled?",
+      "expected_answer": "To 5\u00b0C (41\u00b0F) or less within 4 hours.",
+      "source_pages": [
+        99
+      ],
+      "answerable": true,
+      "error": null,
+      "answer": "Within four hours to 5\u00b0C (41\u00b0F) or less if prepared from ingredients at ambient temperature, such as reconstituted foods and canned tuna [p. 99].",
+      "seconds": 2.1,
+      "retrieved_pages": [
+        99,
+        692,
+        617,
+        473,
+        94
+      ],
+      "cited_pages": [
+        99
+      ],
+      "retrieval_hit": true,
+      "citation_hit": true,
+      "refused": false,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.696,
+      "context_precision": 1.0,
+      "judge_errors": 0
+    },
+    {
+      "question": "How long can ready-to-eat food made in-house be kept in the refrigerator?",
+      "expected_answer": "A maximum of 7 days at 5\u00b0C (41\u00b0F) or less, counting the day of preparation as day 1; it must be date marked if held more than 24 hours.",
+      "source_pages": [
+        100
+      ],
+      "answerable": true,
+      "error": null,
+      "answer": "Ready-to-eat, time/temperature control for safety food may be kept at 5\u00b0C (41\u00b0F) for a total of 7 days [p. 479, 100]. Food prepared and held in a food establishment for more than 24 hours must be clearly marked to indicate the date or day by which the food shall be consumed on the premises, sold, or discarded when held at 5\u00baC (41\u00baF) or less for a maximum of seven days [p. 105].",
+      "seconds": 4.0,
+      "retrieved_pages": [
+        479,
+        100,
+        105,
+        98,
+        441
+      ],
+      "cited_pages": [
+        100,
+        105,
+        479
+      ],
+      "retrieval_hit": true,
+      "citation_hit": true,
+      "refused": false,
+      "faithfulness": 0.0,
+      "answer_relevancy": 0.739,
+      "context_precision": 1.0,
+      "judge_errors": 0
+    },
+    {
+      "question": "How long can food be left out of temperature control if we use time as the control?",
+      "expected_answer": "Up to 4 hours. The food must be marked with the time 4 hours after it left temperature control, then cooked and served, served, or discarded by that time.",
+      "source_pages": [
+        103
+      ],
+      "answerable": true,
+      "error": null,
+      "answer": "If time without temperature control is used as the public health control up to a maximum of four hours, the food shall be cooked and served, served at any temperature if ready-to-eat, or discarded within four hours from the point in time when the food is removed from temperature control [p. 103].\n\nIf time without temperature control is used as the public health control up to a maximum of six hours, the food shall have an initial temperature of 5\u00baC (41\u00baF) or less when removed from temperature control and the food temperature may not exceed 21\u00baC (70\u00baF) within a maximum time of six hours [p. 103].",
+      "seconds": 3.3,
+      "retrieved_pages": [
+        103,
+        694,
+        479,
+        104
+      ],
+      "cited_pages": [
+        103
+      ],
+      "retrieval_hit": true,
+      "citation_hit": true,
+      "refused": false,
+      "faithfulness": 1.0,
+      "answer_relevancy": null,
+      "context_precision": 1.0,
+      "judge_errors": 1
+    },
+    {
+      "question": "Can frozen food be thawed under running water?",
+      "expected_answer": "Yes, if it is completely submerged under running water at 21\u00b0C (70\u00b0F) or below, with enough flow to float off loose particles.",
+      "source_pages": [
+        98
+      ],
+      "answerable": true,
+      "error": null,
+      "answer": "Yes, frozen food can be thawed completely submerged under running water [p. 98]. This thawing must meet several conditions:\n\n*   The water temperature must be 21\u00b0C (70 \u00b0F) or below [p. 98].\n*   There must be sufficient water velocity to agitate and float off loose particles in an overflow [p. 98].\n*   The thawing period must not allow thawed portions of ready-to-eat food to rise above 5\u00b0C (41\u00b0F) [p. 98].\n*   For raw animal food requiring cooking, the thawing period must not allow the food to be above 5\u00b0C (41\u00b0F) for more than four hours, including the time exposed to running water and the time needed for preparation for cooking [p. 98].",
+      "seconds": 2.9,
+      "retrieved_pages": [
+        98,
+        469,
+        470,
+        653
+      ],
+      "cited_pages": [
+        98
+      ],
+      "retrieval_hit": true,
+      "citation_hit": true,
+      "refused": false,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.931,
+      "context_precision": 0.833,
+      "judge_errors": 0
+    },
+    {
+      "question": "How long must shellfish tags be kept?",
+      "expected_answer": "90 calendar days from the date recorded on the tag (when the last shellfish from the container was sold or served).",
+      "source_pages": [
+        80
+      ],
+      "answerable": true,
+      "error": null,
+      "answer": "Shellfish tags should be retained for 90 calendar days from the date recorded on the tag, label, or invoice [p. 80]. Records must be kept for 90 days to allow time for hepatitis A virus infections, which have an incubation period that is significantly longer than other shellfish-borne diseases, to come to light [p. 79]. Shellstock tags should also be retained for 90 days in chronological order [p. 611].",
+      "seconds": 3.8,
+      "retrieved_pages": [
+        80,
+        435,
+        79,
+        611
+      ],
+      "cited_pages": [
+        79,
+        80,
+        611
+      ],
+      "retrieval_hit": true,
+      "citation_hit": true,
+      "refused": false,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.982,
+      "context_precision": 1.0,
+      "judge_errors": 0
+    },
+    {
+      "question": "How must fish be frozen before it is served raw, such as for sushi?",
+      "expected_answer": "At -20\u00b0C (-4\u00b0F) or below for 168 hours (7 days) in a freezer, or at -35\u00b0C (-31\u00b0F) or below until solid and then stored at that temperature for at least 15 hours (or another method in the code).",
+      "source_pages": [
+        95
+      ],
+      "answerable": true,
+      "error": null,
+      "answer": "Except for certain species of large tuna and raw molluscan shellfish, if fish are intended for raw or undercooked consumption, they must be properly frozen before they are served [p. 423]. If this process is done off-premises, purchase specifications must ensure that proper freezing techniques are used to destroy parasites must be provided [p. 423]. Labeling or other information should accompany the product to advise as to whether the product was frozen properly [p. 422]. This is necessary because fish from natural bodies of water may carry parasitic worms that can infect and injure consumers who eat such raw fish dishes [p. 423]. Thorough freezing kills these worms if the fish are subjected to a low enough temperature for a long enough time [p. 423].",
+      "seconds": 3.1,
+      "retrieved_pages": [
+        423,
+        422,
+        636,
+        83,
+        106
+      ],
+      "cited_pages": [
+        422,
+        423
+      ],
+      "retrieval_hit": false,
+      "citation_hit": false,
+      "refused": false,
+      "faithfulness": null,
+      "answer_relevancy": 0.828,
+      "context_precision": 0.5,
+      "judge_errors": 1
+    },
+    {
+      "question": "Can a restaurant serve an undercooked hamburger from its children's menu?",
+      "expected_answer": "No. Food served undercooked from a children's menu may not contain comminuted (ground) meat.",
+      "source_pages": [
+        93
+      ],
+      "answerable": true,
+      "error": null,
+      "answer": "The excerpts do not provide a direct answer regarding whether a restaurant can serve an undercooked hamburger from its children's menu. However, the excerpts indicate that:\n\n*   The Food Code sets cooking requirements for certain foods, such as poultry, wild game animal meats, and stuffed food products, requiring them to reach 74\u00b0C (165\u00b0F) or above for less than one second yield greater than a 7D reduction [p. 460].\n*   Excluding undercooked foods from a children's menu may result in increased protection to children from foodborne illness, particularly E. coli O157:H7 [p. 460].\n*   The Code requires that if animal foods are served raw, undercooked, or without otherwise being processed to eliminate pathogens, consumers must be informed of the significantly increased risk of consuming such foods through a disclosure and reminder [p. 110, p. 620].\n*   It is useful to know foods that are often served in this manner, such as hamburgers to order [p. 620].",
+      "seconds": 4.6,
+      "retrieved_pages": [
+        460,
+        110,
+        620,
+        612
+      ],
+      "cited_pages": [
+        110,
+        460,
+        620
+      ],
+      "retrieval_hit": false,
+      "citation_hit": false,
+      "refused": false,
+      "faithfulness": 0.8,
+      "answer_relevancy": 0.0,
+      "context_precision": 0.75,
+      "judge_errors": 0
+    },
+    {
+      "question": "How should wiping cloths for counters be stored between uses?",
+      "expected_answer": "Held in a chemical sanitizer solution at the required concentration, and laundered daily.",
+      "source_pages": [
+        86
+      ],
+      "answerable": true,
+      "error": null,
+      "answer": "Cloths in-use for wiping counters and other equipment surfaces shall be held between uses in a chemical sanitizer solution at a concentration specified under \u00a7 4-501.114 [p. 141]. Additionally, cloths in-use for wiping counters and other equipment surfaces must be laundered daily [p. 141].",
+      "seconds": 2.9,
+      "retrieved_pages": [
+        86,
+        528,
+        141,
+        702
+      ],
+      "cited_pages": [
+        141
+      ],
+      "retrieval_hit": true,
+      "citation_hit": false,
+      "refused": false,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.799,
+      "context_precision": 0.917,
+      "judge_errors": 0
+    },
+    {
+      "question": "Can staff touch ready-to-eat food with their bare hands?",
+      "expected_answer": "No. They must use utensils such as deli tissue, spatulas, tongs, single-use gloves, or dispensing equipment (with limited exceptions).",
+      "source_pages": [
+        80,
+        81
+      ],
+      "answerable": true,
+      "error": null,
+      "answer": "Bare-hand contact with ready-to-eat food is prohibited [p. 439]. Suitable utensils such as spatulas, tongs, single-use gloves, or dispensing equipment are required to be used [p. 439].\n\nHowever, FOOD EMPLOYEES not serving a HIGHLY SUSCEPTIBLE POPULATION may contact exposed, ready-to-eat food with their bare hands if certain conditions are met [p. 81].",
+      "seconds": 3.4,
+      "retrieved_pages": [
+        439,
+        619,
+        81,
+        441,
+        671
+      ],
+      "cited_pages": [
+        81,
+        439
+      ],
+      "retrieval_hit": true,
+      "citation_hit": true,
+      "refused": false,
+      "faithfulness": null,
+      "answer_relevancy": 0.821,
+      "context_precision": 1.0,
+      "judge_errors": 1
+    },
+    {
+      "question": "What water temperature is needed to sanitize dishes by hand in hot water?",
+      "expected_answer": "77\u00b0C (171\u00b0F) or above, with immersion for at least 30 seconds.",
+      "source_pages": [
+        132,
+        140
+      ],
+      "answerable": true,
+      "error": null,
+      "answer": "If immersion in hot water is used for sanitizing in a manual operation, the temperature of the water shall be maintained at 77 \u00b0C (171 \u00b0F) or above [p. 132].",
+      "seconds": 3.0,
+      "retrieved_pages": [
+        520,
+        514,
+        132,
+        140,
+        690
+      ],
+      "cited_pages": [
+        132
+      ],
+      "retrieval_hit": true,
+      "citation_hit": true,
+      "refused": false,
+      "faithfulness": null,
+      "answer_relevancy": 0.879,
+      "context_precision": 1.0,
+      "judge_errors": 1
+    },
+    {
+      "question": "What final rinse temperature does a hot-water dishwasher need?",
+      "expected_answer": "At least 82\u00b0C (180\u00b0F), or 74\u00b0C (165\u00b0F) for a stationary-rack single-temperature machine, and no more than 90\u00b0C (194\u00b0F).",
+      "source_pages": [
+        132
+      ],
+      "answerable": true,
+      "error": null,
+      "answer": "The required temperature for the hot water sanitizing rinse depends on the specific equipment being used [p. 527].\n\nFor mechanical warewashing equipment, the temperature of the fresh hot water sanitizing rinse as it enters the manifold may not be more than 90 \u00b0C (194 \u00b0F), or less than: [p. 514]\n*   For a stationary rack, single temperature machine, 74 \u00b0C (165 \u00b0F) [p. 514, 527]\n*   For all other machines, 82 \u00b0C (180 \u00b0F) [p. 514, 527]\n\nThe actual temperatures and rinse pressure should be consistent with the machine manufacturer's operating instructions and within limits specified in \u00a7\u00a7 4-501.112 and 4-501.113 [p. 527]. Temperatures below the specified limit will not convey the needed heat to surfaces [p. 527].",
+      "seconds": 4.9,
+      "retrieved_pages": [
+        520,
+        514,
+        132,
+        527
+      ],
+      "cited_pages": [
+        514,
+        527
+      ],
+      "retrieval_hit": true,
+      "citation_hit": false,
+      "refused": false,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.828,
+      "context_precision": 0.833,
+      "judge_errors": 0
+    },
+    {
+      "question": "What concentration should an iodine sanitizer solution be?",
+      "expected_answer": "Between 12.5 and 25 mg/L, at a minimum of 20\u00b0C (68\u00b0F) and a pH of 5.0 or less (or as the manufacturer specifies).",
+      "source_pages": [
+        133
+      ],
+      "answerable": true,
+      "error": null,
+      "answer": "The concentration of an iodine solution shall be between 12.5 \"*MG/L\" and 25 \"*MG/L\" [p. 133].",
+      "seconds": 2.1,
+      "retrieved_pages": [
+        133,
+        521,
+        522,
+        720
+      ],
+      "cited_pages": [
+        133
+      ],
+      "retrieval_hit": true,
+      "citation_hit": true,
+      "refused": false,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.889,
+      "context_precision": 1.0,
+      "judge_errors": 0
+    },
+    {
+      "question": "How accurate must a food thermometer be?",
+      "expected_answer": "Within \u00b11\u00b0C for Celsius or dual-scale thermometers, or \u00b12\u00b0F for Fahrenheit-only thermometers.",
+      "source_pages": [
+        119
+      ],
+      "answerable": true,
+      "error": null,
+      "answer": "Thermometers must be calibrated at a frequency to ensure accuracy [p. 513]. The accuracy specified for a particular food temperature measuring device is applicable to its entire range of use, from refrigeration through cooking temperatures if the device is intended for such use [p. 4-203.11 Temperature Measuring Devices, Food].\n\nThe accuracy specified for an air or water temperature measuring device is applicable to its intended range of use [p. 4-203.12 Temperature Measuring Devices, Ambient Air and Water]. For example, a cold holding unit may have a device that measures from a specified frozen temperature to 20 o C (68 o F), and the device must be accurate to specifications within that use range [p. 4-203.12 Temperature Measuring Devices, Ambient Air and Water].\n\nThe required incremental gradations are more precise for food measuring devices than for those used to measure ambient temperature because of the significance at a given point in time, i.e., the potential for pathogenic growth, versus the unit's temperature [p. 513]. The correct temperature measuring device and technique are essential in accurately determining the temperatures of TCS foods [p. 509].\n\nThe Metric Conversion Act of 1975 requires that all Federal government regulations use the Celsius scale for temperature measurement [p. 4-203.11 Temperature Measuring Devices, Food]. If Fahrenheit thermometers are used, the 3 o F requirement applies because of the calibrated intervals of Fahrenheit thermometers [p. 4-203.12 Temperature Measuring Devices, Ambient Air and Water].",
+      "seconds": 4.6,
+      "retrieved_pages": [
+        700,
+        513,
+        517,
+        613,
+        509
+      ],
+      "cited_pages": [
+        4,
+        11,
+        12,
+        203,
+        509,
+        513
+      ],
+      "retrieval_hit": false,
+      "citation_hit": false,
+      "refused": false,
+      "faithfulness": 0.75,
+      "answer_relevancy": 0.823,
+      "context_precision": 0.45,
+      "judge_errors": 0
+    },
+    {
+      "question": "Where should the thermometer be placed in a refrigerator?",
+      "expected_answer": "With its sensor in the warmest part of the refrigerated unit (the coolest part of a hot holding unit).",
+      "source_pages": [
+        123
+      ],
+      "answerable": true,
+      "error": null,
+      "answer": "In a mechanically refrigerated or hot food storage unit, the sensor of a temperature measuring device shall be located to measure the air temperature or a simulated product temperature in the warmest part of a mechanically refrigerated unit and in the coolest part of a hot food storage unit [p. 4-204.112]. Additionally, cold or hot holding equipment used for time/temperature control for safety food shall be equipped with at least one integral or permanently affixed temperature measuring device that is located to allow easy viewing of the device's temperature display [p. 4-204.112].",
+      "seconds": 4.6,
+      "retrieved_pages": [
+        513,
+        614,
+        700,
+        123,
+        517
+      ],
+      "cited_pages": [
+        4,
+        112,
+        204
+      ],
+      "retrieval_hit": true,
+      "citation_hit": false,
+      "refused": false,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.829,
+      "context_precision": 0.25,
+      "judge_errors": 0
+    },
+    {
+      "question": "How often must utensils used with temperature-controlled food be cleaned during the day?",
+      "expected_answer": "At least every 4 hours, with some exceptions.",
+      "source_pages": [
+        136
+      ],
+      "answerable": true,
+      "error": null,
+      "answer": "Utensils and equipment contacting time/temperature control for safety food shall be cleaned throughout the day at least every four hours [p. 136]. However, cleaning frequency may be less frequent than every four hours if certain conditions are met [p. 136].\n\nSpecific cleaning frequencies depend on the temperature:\n*   5.0\u00b0C (41\u00b0F) or less: 24 hours [p. 136].\n*   >5.0\u00b0C - 7.2\u00b0C (>41\u00b0F - 45\u00b0F): 20 hours [p. 136].\n*   >7.2\u00b0C - 10.0\u00b0C (>45\u00b0F - 50\u00b0F): 16 hours [p. 136].\n*   >10.0\u00b0C - 12.8\u00b0C (>50\u00b0F - 55\u00b0F): 10 hours [p. 136].\n\nAdditionally, in-use utensils stored in a container of water maintained at 57\u00b0C (135\u00b0F) or more must be cleaned at least every 24 hours or at a frequency necessary to preclude accumulation of soil residues [p. 137].",
+      "seconds": 4.5,
+      "retrieved_pages": [
+        136,
+        524,
+        525,
+        137
+      ],
+      "cited_pages": [
+        136,
+        137
+      ],
+      "retrieval_hit": true,
+      "citation_hit": true,
+      "refused": false,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.782,
+      "context_precision": 1.0,
+      "judge_errors": 0
+    },
+    {
+      "question": "How warm must the water at a handwashing sink be?",
+      "expected_answer": "At least 29.4\u00b0C (85\u00b0F).",
+      "source_pages": [
+        149
+      ],
+      "answerable": true,
+      "error": null,
+      "answer": "A handwashing sink must be capable of delivering running water that is at least 29.4\u00b0C (85\u00b0F) [p. 533].",
+      "seconds": 2.7,
+      "retrieved_pages": [
+        520,
+        533,
+        536,
+        613,
+        166
+      ],
+      "cited_pages": [
+        533
+      ],
+      "retrieval_hit": false,
+      "citation_hit": false,
+      "refused": false,
+      "faithfulness": 0.0,
+      "answer_relevancy": 0.906,
+      "context_precision": 0.5,
+      "judge_errors": 0
+    },
+    {
+      "question": "Can the handwashing sink be used to rinse utensils or dump water?",
+      "expected_answer": "No. A handwashing sink may not be used for anything other than handwashing, and must stay accessible.",
+      "source_pages": [
+        151
+      ],
+      "answerable": true,
+      "error": null,
+      "answer": "No. A handwashing sink may not be used for purposes other than handwashing [p. 520, 5-205.11(B)]. Furthermore, a sink used for food preparation or utensil washing, or a service sink used for the disposal of mop water or similar wastes, may not be provided with the handwashing aids and devices required for a handwashing sink [p. 6301.13]. Using a wash sink for functions other than warewashing, such as washing wiping cloths or washing and thawing foods, could cause contamination of equipment and utensils [p. 520].",
+      "seconds": 4.8,
+      "retrieved_pages": [
+        520,
+        139,
+        409,
+        151,
+        166
+      ],
+      "cited_pages": [
+        5,
+        11,
+        13,
+        205,
+        520,
+        6301
+      ],
+      "retrieval_hit": true,
+      "citation_hit": false,
+      "refused": false,
+      "faithfulness": 0.667,
+      "answer_relevancy": 0.8,
+      "context_precision": 0.478,
+      "judge_errors": 0
+    },
+    {
+      "question": "How long must a self-closing faucet at a handwashing sink run?",
+      "expected_answer": "At least 15 seconds without needing to be turned on again.",
+      "source_pages": [
+        150
+      ],
+      "answerable": true,
+      "error": null,
+      "answer": "A self-closing, slow-closing, or metering faucet shall provide a flow of water for at least 15 seconds without the need to reactivate the faucet [p. 150].",
+      "seconds": 1.8,
+      "retrieved_pages": [
+        150,
+        533,
+        407,
+        613,
+        165
+      ],
+      "cited_pages": [
+        150
+      ],
+      "retrieval_hit": true,
+      "citation_hit": true,
+      "refused": false,
+      "faithfulness": 0.5,
+      "answer_relevancy": 0.782,
+      "context_precision": 1.0,
+      "judge_errors": 0
+    },
+    {
+      "question": "How bright must the lighting be where cooks prepare food?",
+      "expected_answer": "At least 540 lux (50 foot-candles) at surfaces where employees work with food or with equipment such as knives and slicers.",
+      "source_pages": [
+        167
+      ],
+      "answerable": true,
+      "error": null,
+      "answer": "Lighting levels are specified so that sufficient light is available to enable employees to perform certain functions such as reading labels; discerning the color of substances; identifying toxic materials; recognizing the condition of food, utensils, and supplies; and safely conducting general food establishment operations and clean-up [p. 613]. Properly distributed light makes the need for cleaning apparent by making accumulations of soil conspicuous [p. 613].",
+      "seconds": 2.6,
+      "retrieved_pages": [
+        546,
+        613,
+        414,
+        463,
+        643
+      ],
+      "cited_pages": [
+        613
+      ],
+      "retrieval_hit": false,
+      "citation_hit": false,
+      "refused": false,
+      "faithfulness": null,
+      "answer_relevancy": 0.772,
+      "context_precision": 0.0,
+      "judge_errors": 1
+    },
+    {
+      "question": "Are dogs allowed in a restaurant?",
+      "expected_answer": "Live animals are generally not allowed. Exceptions include service animals in customer areas, patrol dogs with police or security officers, and fish in aquariums.",
+      "source_pages": [
+        170,
+        171
+      ],
+      "answerable": true,
+      "error": null,
+      "answer": "Food establishments that choose to allow pet dogs in outdoor dining areas must be approved to do so [p. 551]. If approved by the regulatory authority, food establishments may allow pet dogs in outdoor dining areas [p. 171]. Live animals may not be allowed on the premises of a food establishment unless the contamination of food, clean equipment, utensils, and unwrapped single-service and single-use articles cannot result [p. 6-501.115].",
+      "seconds": 3.3,
+      "retrieved_pages": [
+        551,
+        171,
+        414,
+        170
+      ],
+      "cited_pages": [
+        6,
+        115,
+        171,
+        501,
+        551
+      ],
+      "retrieval_hit": true,
+      "citation_hit": true,
+      "refused": false,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.813,
+      "context_precision": 1.0,
+      "judge_errors": 0
+    },
+    {
+      "question": "What kind of door must a restroom on the premises have?",
+      "expected_answer": "The toilet room must be completely enclosed with a tight-fitting, self-closing door.",
+      "source_pages": [
+        164
+      ],
+      "answerable": true,
+      "error": null,
+      "answer": "Toilet room doors must remain closed except during cleaning operations to prevent insect and rodent entrance and the potential for the spread of disease [p. 549]. Completely enclosed toilet facilities minimize the potential for the spread of disease by the movement of flies and other insects between the toilet facility and food preparation areas [p. 6-202.14]. Additionally, living or sleeping quarters separated from food establishment operations must be separated by complete partitioning and solid self-closing doors [p. 6-202.112].",
+      "seconds": 3.8,
+      "retrieved_pages": [
+        165,
+        549,
+        157,
+        544
+      ],
+      "cited_pages": [
+        6,
+        14,
+        112,
+        202,
+        549
+      ],
+      "retrieval_hit": false,
+      "citation_hit": false,
+      "refused": false,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.681,
+      "context_precision": 0.25,
+      "judge_errors": 0
+    },
+    {
+      "question": "Where can cleaning chemicals be stored?",
+      "expected_answer": "Separated from food and equipment by spacing or partitioning, and not above food, equipment, utensils, linens, or single-service items (cleaners kept in warewashing areas are allowed if contamination is prevented).",
+      "source_pages": [
+        174
+      ],
+      "answerable": true,
+      "error": null,
+      "answer": "Toxic or poisonous materials shall be stored so they cannot contaminate food, equipment, utensils, linens, and single-service and single-use articles by separating them by spacing or partitioning, and by locating them in an area that is not above food, equipment, utensils, linens, and single-service or single-use articles [p. 529].\n\nAdditionally, equipment must be reassembled in a way that food-contact surfaces are not contaminated [p. 1001.11].\n\nThe improper storage of clean and sanitized items may allow contamination due to moisture from absorption, flooding, drippage, or splash, or due to food debris, toxic materials, litter, dust, and other materials [p. 4-903.12].",
+      "seconds": 6.6,
+      "retrieved_pages": [
+        702,
+        143,
+        174,
+        529
+      ],
+      "cited_pages": [
+        4,
+        11,
+        12,
+        529,
+        903,
+        1001
+      ],
+      "retrieval_hit": true,
+      "citation_hit": false,
+      "refused": false,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.732,
+      "context_precision": 0.417,
+      "judge_errors": 0
+    },
+    {
+      "question": "How often must a food establishment be inspected?",
+      "expected_answer": "At least once every 6 months (the interval can be longer under an approved HACCP plan or a risk-based schedule).",
+      "source_pages": [
+        188
+      ],
+      "answerable": true,
+      "error": null,
+      "answer": "The *REGULATORY AUTHORITY shall inspect a *FOOD ESTABLISHMENT at least once every 6 months, except as specified in subsection (B) and (C) [p. 189].",
+      "seconds": 2.0,
+      "retrieved_pages": [
+        188,
+        189,
+        608,
+        606
+      ],
+      "cited_pages": [
+        189
+      ],
+      "retrieval_hit": true,
+      "citation_hit": false,
+      "refused": false,
+      "faithfulness": 0.5,
+      "answer_relevancy": 0.922,
+      "context_precision": 1.0,
+      "judge_errors": 0
+    },
+    {
+      "question": "What must we do if the kitchen has a sewage backup?",
+      "expected_answer": "Immediately stop operations (in the affected area) and notify the regulatory authority, because it may be an imminent health hazard.",
+      "source_pages": [
+        192
+      ],
+      "answerable": true,
+      "error": null,
+      "answer": "The drainage system must be designed and installed properly to prevent the backup of sewage and the possible contamination of foods or food-contact surfaces in the establishment [p. 539]. Indications that a system is not functioning properly may include the presence of sewage back-up into the establishment or outdoors on the ground [p. 52]. Improper plumbing installation or maintenance may result in potential health hazards such as cross connections, back siphonage or backflow, which may result in the contamination of food, utensils, equipment, or other food-contact surfaces [p. 706].",
+      "seconds": 3.1,
+      "retrieved_pages": [
+        539,
+        706,
+        156,
+        540
+      ],
+      "cited_pages": [
+        52,
+        539,
+        706
+      ],
+      "retrieval_hit": false,
+      "citation_hit": false,
+      "refused": false,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.529,
+      "context_precision": 1.0,
+      "judge_errors": 0
+    },
+    {
+      "question": "What is the federal minimum wage for food service workers?",
+      "expected_answer": null,
+      "source_pages": [],
+      "answerable": false,
+      "error": null,
+      "answer": "The documents provided don't cover this.",
+      "seconds": 2.4,
+      "retrieved_pages": [
+        673,
+        330,
+        371,
+        384,
+        437
+      ],
+      "cited_pages": [],
+      "retrieval_hit": false,
+      "citation_hit": false,
+      "refused": true,
+      "faithfulness": null,
+      "answer_relevancy": null,
+      "context_precision": null,
+      "judge_errors": 0
+    },
+    {
+      "question": "After how many hours in a week must employees be paid overtime?",
+      "expected_answer": null,
+      "source_pages": [],
+      "answerable": false,
+      "error": null,
+      "answer": "The documents provided don't cover this.",
+      "seconds": 2.4,
+      "retrieved_pages": [
+        617,
+        193,
+        374,
+        64,
+        65
+      ],
+      "cited_pages": [],
+      "retrieval_hit": false,
+      "citation_hit": false,
+      "refused": true,
+      "faithfulness": null,
+      "answer_relevancy": null,
+      "context_precision": null,
+      "judge_errors": 0
+    },
+    {
+      "question": "Are servers allowed to pool their tips?",
+      "expected_answer": null,
+      "source_pages": [],
+      "answerable": false,
+      "error": null,
+      "answer": "The documents provided don't cover this.",
+      "seconds": 2.6,
+      "retrieved_pages": [
+        375,
+        538,
+        542,
+        544,
+        535
+      ],
+      "cited_pages": [],
+      "retrieval_hit": false,
+      "citation_hit": false,
+      "refused": true,
+      "faithfulness": null,
+      "answer_relevancy": null,
+      "context_precision": null,
+      "judge_errors": 0
+    },
+    {
+      "question": "How often must fire extinguishers be inspected?",
+      "expected_answer": null,
+      "source_pages": [],
+      "answerable": false,
+      "error": null,
+      "answer": "The documents provided don't cover this.",
+      "seconds": 2.9,
+      "retrieved_pages": [
+        188,
+        617,
+        613,
+        606,
+        193
+      ],
+      "cited_pages": [],
+      "retrieval_hit": false,
+      "citation_hit": false,
+      "refused": true,
+      "faithfulness": null,
+      "answer_relevancy": null,
+      "context_precision": null,
+      "judge_errors": 0
+    },
+    {
+      "question": "What is the maximum occupancy allowed in the dining room?",
+      "expected_answer": null,
+      "source_pages": [],
+      "answerable": false,
+      "error": null,
+      "answer": "The documents provided don't cover this.",
+      "seconds": 2.1,
+      "retrieved_pages": [
+        228,
+        167,
+        551,
+        165,
+        103
+      ],
+      "cited_pages": [],
+      "retrieval_hit": false,
+      "citation_hit": false,
+      "refused": true,
+      "faithfulness": null,
+      "answer_relevancy": null,
+      "context_precision": null,
+      "judge_errors": 0
+    },
+    {
+      "question": "How long a meal break must employees get during an 8-hour shift?",
+      "expected_answer": null,
+      "source_pages": [],
+      "answerable": false,
+      "error": null,
+      "answer": "The documents provided don't cover this.",
+      "seconds": 2.5,
+      "retrieved_pages": [
+        193,
+        66,
+        64,
+        419,
+        103
+      ],
+      "cited_pages": [],
+      "retrieval_hit": false,
+      "citation_hit": false,
+      "refused": true,
+      "faithfulness": null,
+      "answer_relevancy": null,
+      "context_precision": null,
+      "judge_errors": 0
+    },
+    {
+      "question": "Do menus have to show calorie counts?",
+      "expected_answer": null,
+      "source_pages": [],
+      "answerable": false,
+      "error": null,
+      "answer": "The documents provided don't cover this.",
+      "seconds": 2.1,
+      "retrieved_pages": [
+        607,
+        700,
+        620,
+        472
+      ],
+      "cited_pages": [],
+      "retrieval_hit": false,
+      "citation_hit": false,
+      "refused": true,
+      "faithfulness": null,
+      "answer_relevancy": null,
+      "context_precision": null,
+      "judge_errors": 0
+    },
+    {
+      "question": "Is the employer required to provide health insurance to food employees?",
+      "expected_answer": null,
+      "source_pages": [],
+      "answerable": false,
+      "error": null,
+      "answer": "The documents provided don't cover this.",
+      "seconds": 2.8,
+      "retrieved_pages": [
+        367,
+        416,
+        371,
+        368,
+        670
+      ],
+      "cited_pages": [],
+      "retrieval_hit": false,
+      "citation_hit": false,
+      "refused": true,
+      "faithfulness": null,
+      "answer_relevancy": null,
+      "context_precision": null,
+      "judge_errors": 0
+    },
+    {
+      "question": "Are carbon monoxide detectors required in the kitchen?",
+      "expected_answer": null,
+      "source_pages": [],
+      "answerable": false,
+      "error": null,
+      "answer": "The documents provided don't cover this.",
+      "seconds": 2.2,
+      "retrieved_pages": [
+        535,
+        614,
+        151,
+        492
+      ],
+      "cited_pages": [],
+      "retrieval_hit": false,
+      "citation_hit": false,
+      "refused": true,
+      "faithfulness": null,
+      "answer_relevancy": null,
+      "context_precision": null,
+      "judge_errors": 0
+    },
+    {
+      "question": "How many customer parking spaces must a restaurant provide?",
+      "expected_answer": null,
+      "source_pages": [],
+      "answerable": false,
+      "error": null,
+      "answer": "The documents provided don't cover this.",
+      "seconds": 2.5,
+      "retrieved_pages": [
+        167,
+        165,
+        371,
+        547,
+        585
+      ],
+      "cited_pages": [],
+      "retrieval_hit": false,
+      "citation_hit": false,
+      "refused": true,
+      "faithfulness": null,
+      "answer_relevancy": null,
+      "context_precision": null,
+      "judge_errors": 0
+    }
+  ]
+}
