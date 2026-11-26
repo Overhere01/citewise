@@ -7,13 +7,18 @@ Usage:
     uv run python eval/report.py --runs-dir DIR --out FILE
 
 The latest run of each model is compared. Only runs made on the same question
-set as the newest run are included, so every model faced the same questions.
+set as the newest run are included, so every model faced the same questions,
+and only runs scored by one judge (the most recently used one, or --judge), so
+every model was graded the same way. When the same answers were also scored by
+another judge (eval/rejudge.py), a grading check compares the two.
 Conclusions come from fixed rules over the numbers (below), not from an LLM;
 the optional --llm-summary section is labelled as AI-written.
 """
 
 import argparse
 import json
+import math
+import re
 import statistics
 import sys
 import tempfile
@@ -50,6 +55,8 @@ TARGETS = [
     ("context_precision", "Context precision", 0.70, "score"),
     ("retrieval_hit", "Retrieval hit rate", 0.90, "rate"),
     ("citation_hit", "Citation hit rate", 0.90, "rate"),
+    # A page reference to a page the assistant never read is invented: staff who check it won't find the answer.
+    ("citation_valid", "Citation validity", 0.95, "rate"),
     ("correct_refusal", "Correct refusals", 0.90, "rate"),
 ]
 # Plain-language name and definition of each measure, for non-technical readers.
@@ -63,14 +70,35 @@ PLAIN = {
                           "Of the pages the assistant pulled up to answer from, the share that were actually useful "
                           "for the correct answer."),
     "retrieval_hit": ("Finds the page with the answer",
-                      "How often the page holding the answer was among the 5 pages the assistant pulled up."),
+                      "How often the page holding the answer was among the pages the assistant pulled up."),
     "citation_hit": ("Cites the expected page",
                      "How often the page reference in the answer, like [p. 91], points to a page we listed as the "
                      "source. Citing another page that says the same thing counts as a miss."),
+    "citation_valid": ("Cites only pages it read",
+                       "Of answers with page references, the share whose every reference points to a page the "
+                       "assistant actually pulled up. A miss means an invented page reference."),
     "correct_refusal": ("Says “not covered” when it should",
                         "For questions the manual can't answer, how often the assistant says so instead of making "
                         "up an answer. Guessing here is the riskiest kind of mistake."),
 }
+# Further KPIs, reported without a goal (they don't count towards "goals met" or the recommendation).
+# (summary key, plain name, technical name, meaning, kind, better): kind "score" = 0–1, "rate" = share,
+# "seconds"; better is "higher" or "lower".
+EXTRA = [
+    ("answer_correctness", "Gets the answer right", "answer correctness",
+     "Of the facts in our expected answer, the share the assistant's answer states, as judged by the AI "
+     "grader. Saying “not covered” to a question the manual answers scores 0.", "score", "higher"),
+    ("recall_at_k", "Finds all the answer pages", "recall@k",
+     "When several pages state the answer, the share of them the assistant pulled up.", "rate", "higher"),
+    ("hallucination_rate", "Adds unsupported content", "hallucination rate",
+     "The share of answers containing a statement the manual pages don't back, counting any answer to a "
+     "question the manual doesn't cover.", "rate", "lower"),
+    ("p90_seconds", "Slowest answers", "90th-percentile latency",
+     "9 in 10 answers arrive within this time.", "seconds", "lower"),
+    ("median_first_token_seconds", "Wait before the answer starts", "median time to first token",
+     "The typical time until the first words appear on screen (thinking models pause before writing).",
+     "seconds", "lower"),
+]
 SMALL_SAMPLE = {"answerable": 30, "unanswerable": 5}  # below this, warn that differences are noisy
 LOW_FAITHFULNESS = 0.5  # per-question score listed as a miss
 
@@ -79,23 +107,66 @@ ACCENT, GREY, MET, MISSED = "#2563eb", "#9ca3af", "#15803d", "#b91c1c"
 
 # ---------- data ----------
 
-def load_runs(runs_dir: Path) -> tuple[list[dict], list[dict]]:
-    """Latest run per model on the newest run's question set; plus the runs left out."""
+def judge_of(run: dict) -> tuple[str, int]:
+    """Judge model and its context size; runs before judge_context used Ollama's 4,096 default."""
+    return run["run"]["judge"], run["run"].get("judge_context", 4096)
+
+
+def judge_label(judge: tuple[str, int]) -> str:
+    return f"{judge[0]} ({judge[1] // 1024}k context)"
+
+
+def load_runs(runs_dir: Path, judge: str | None = None) -> tuple[list[dict], list[dict], list[dict]]:
+    """Latest run per model on the newest question set, all scored by one judge.
+
+    Returns (chosen, skipped, other_judges): other_judges holds, for the chosen
+    models, the latest run on the same answers scored by any other judge.
+    """
     runs = sorted((json.loads(p.read_text()) for p in runs_dir.glob("*.json")),
-                  key=lambda r: r["run"]["started"], reverse=True)
+                  key=lambda r: r["run"].get("judged", r["run"]["started"]), reverse=True)
     if not runs:
         raise SystemExit(f"No runs in {runs_dir}. Run eval/run_eval.py first.")
+    if judge:
+        runs_by_judge = [r for r in runs if r["run"]["judge"] == judge]
+        if not runs_by_judge:
+            raise SystemExit(f"No runs in {runs_dir} were scored by {judge}.")
+        primary = judge_of(runs_by_judge[0])
+    else:
+        primary = judge_of(runs[0])
     question_set = {r["question"] for r in runs[0]["results"]}
     chosen, skipped, seen = [], [], set()
     for run in runs:
         model = run["run"]["model"]
         same_set = {r["question"] for r in run["results"]} == question_set
-        if model in seen or not same_set:
+        if model in seen or not same_set or judge_of(run) != primary:
             skipped.append(run)
             continue
         seen.add(model)
         chosen.append(run)
-    return chosen, skipped
+    answers = {r["run"]["model"]: r["run"]["started"] for r in chosen}  # same answers = same answer run
+    other, other_seen = [], set()
+    for run in skipped:
+        key = (run["run"]["model"], judge_of(run))
+        if answers.get(run["run"]["model"]) == run["run"]["started"] and key not in other_seen:
+            other_seen.add(key)
+            other.append(run)
+    return chosen, [r for r in skipped if r not in other], other
+
+
+JUDGED = ("faithfulness", "answer_relevancy", "context_precision")
+
+
+def judge_check(models: list[dict], other_runs: list[dict]) -> list[dict]:
+    """Per other judge: its scores for the judge-graded measures, and the model it would recommend."""
+    checks = []
+    for judge in sorted({judge_of(r) for r in other_runs}):
+        runs = [r for r in other_runs if judge_of(r) == judge]
+        if {r["run"]["model"] for r in runs} != {m["model"] for m in models}:
+            continue  # this judge didn't score every model: no like-for-like comparison
+        scored = {m["model"]: m for m in score_models(runs)}
+        checks.append({"judge": judge, "scored": scored, "recommends": recommend(score_models(runs))["model"],
+                       "errors": sum(r["summary"]["judge_errors"] for r in runs)})
+    return checks
 
 
 def values(run: dict, key: str) -> list[float]:
@@ -106,7 +177,17 @@ def values(run: dict, key: str) -> list[float]:
         return [float(r["refused"]) for r in res if not r["answerable"]]
     if key in ("retrieval_hit", "citation_hit"):
         return [float(r[key]) for r in ans]
-    return [r[key] for r in ans if r.get(key) is not None]
+    if key == "citation_valid":  # every answer with page references, answerable or not
+        return [float(v) for r in res if (v := citations_valid(r)) is not None]
+    return [r[key] for r in ans if r.get(key) is not None and r[key] == r[key]]  # r[key] != r[key]: NaN
+
+
+def citations_valid(r: dict) -> bool | None:
+    """All cited pages were retrieved; None when nothing is cited (worked out for runs saved before the field)."""
+    if "citations_valid" in r:
+        return r["citations_valid"]
+    cited = r.get("cited_pages") or []
+    return set(cited) <= set(r.get("retrieved_pages") or []) if cited else None
 
 
 def bootstrap(vals: list[float], n: int = 2000) -> tuple[float | None, float | None, float | None]:
@@ -134,8 +215,11 @@ def score_models(runs: list[dict]) -> list[dict]:
         m["seconds"] = run["summary"]["median_seconds"]
         m["false_refusal"] = run["summary"]["false_refusal_rate"]
         models.append(m)
-    # Best first: most targets met, then the higher average across the six measures.
-    return sorted(models, key=lambda m: (m["met"], m["average"]), reverse=True)
+    # Most targets met first, then the higher average across the goal measures; the
+    # recommended model (faster on a tie) goes first, since tables and charts highlight it.
+    models = sorted(models, key=lambda m: (m["met"], m["average"]), reverse=True)
+    rec = recommend(models)
+    return [rec] + [m for m in models if m is not rec]
 
 
 def misses(run: dict) -> list[tuple[str, str]]:
@@ -150,14 +234,20 @@ def misses(run: dict) -> list[tuple[str, str]]:
             if not r["refused"]:
                 out.append((r["question"], "Made up an answer; the manual doesn't cover this"))
             continue
+        invented = sorted(set(r.get("cited_pages") or []) - set(r.get("retrieved_pages") or []))
+        never_read = (f"p. {', '.join(map(str, invented))} {'was' if len(invented) == 1 else 'were'} never read, "
+                      "so invented" if invented and citations_valid(r) is False else "")
         if r["refused"]:
             out.append((r["question"], "Said “not covered”, but the manual has the answer"))
         elif not r["retrieval_hit"]:
             out.append((r["question"], f"Didn't find the page with the answer (p. {pages})"))
         elif not r["citation_hit"]:
             cited = ", ".join(str(p) for p in r["cited_pages"])
-            out.append((r["question"], f"Cited p. {cited} instead of the expected p. {pages}" if cited
+            out.append((r["question"], f"Cited p. {cited} instead of the expected p. {pages}"
+                        + (f"; {never_read}" if never_read else "") if cited
                         else f"Gave no page reference (expected p. {pages})"))
+        elif never_read:
+            out.append((r["question"], f"Cited the expected page, but {never_read}"))
         if r.get("faithfulness") is not None and r["faithfulness"] < LOW_FAITHFULNESS:
             out.append((r["question"], f"Answer not well backed by the manual "
                                        f"({r['faithfulness']:.0%} of statements supported)"))
@@ -166,9 +256,26 @@ def misses(run: dict) -> list[tuple[str, str]]:
 
 # ---------- conclusions (fixed rules) ----------
 
+def number(n: int) -> str:
+    return ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"][n] if n <= 10 \
+        else str(n)
+
+
+def and_list(items: list[str]) -> str:
+    """"a", "a and b", "a, b and c"."""
+    items = list(items)
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
+
+
+def pct(v: float | None) -> str:
+    """A share as a whole percentage, rounded down: goals are "at least X%", so 84.9% must not
+    show as 85% next to a missed 85% goal."""
+    return "–" if v is None else f"{math.floor(v * 100 + 1e-9)}%"
+
+
 def fmt(v: float | None, kind: str = "score") -> str:
     """Every measure as a percentage, so the whole report uses one scale."""
-    return "–" if v is None else f"{v:.0%}"
+    return pct(v)
 
 
 def clearly_different(a: dict, b: dict) -> bool:
@@ -179,18 +286,13 @@ def clearly_different(a: dict, b: dict) -> bool:
 def recommend(models: list[dict]) -> dict:
     """Most targets met wins; on a tie, the faster model wins (speed is the one thing staff feel
     directly, and the quality measures can't separate tied models). Models arrive sorted best first."""
-    best = models[0]
-    fastest = min(models, key=lambda m: m["seconds"])
-    return fastest if fastest["met"] == best["met"] else best
+    tied = [m for m in models if m["met"] == models[0]["met"]]
+    return min(tied, key=lambda m: m["seconds"])
 
 
 def count(run: dict, key: str) -> tuple[int, int]:
     vals = values(run, key)
     return int(sum(vals)), len(vals)
-
-
-def pct(v: float | None) -> str:
-    return "–" if v is None else f"{v:.0%}"
 
 
 def executive_summary(models: list[dict]) -> dict:
@@ -259,6 +361,8 @@ def executive_summary(models: list[dict]) -> dict:
             "citation_hit": f"Its page reference matched the page we expected in only {k} of {total} answers. "
                             f"The other answers cited different pages; check whether those pages say the "
                             f"same thing, and if so, list them as acceptable in the question file.",
+            "citation_valid": f"In {total - k} of {total} answers with page references, it cited a page it never "
+                              f"read, so the reference was made up and staff who check it won't find the answer.",
             "correct_refusal": f"It made up an answer to {total - k} of {total} questions the manual doesn't "
                                f"cover, instead of saying “not covered”. This is the riskiest kind of mistake.",
         }[key])
@@ -296,11 +400,18 @@ def conclusions(models: list[dict]) -> tuple[str, list[str]]:
     out = []
 
     if len(models) > 1:
-        tied = [m["model"] for m in models[1:] if m["met"] == best["met"]]
+        tied = [m for m in models[1:] if m["met"] == best["met"]]
         if tied:
-            out.append(f"{best['model']} and {', '.join(tied)} each met {best['met']} of {len(TARGETS)} goals; "
-                       f"{best['model']} is slightly ahead on the average of the six measures "
-                       f"({best['average']:.0%}).")
+            out.append(f"{and_list([best['model']] + [m['model'] for m in tied])} each met {best['met']} of "
+                       f"{len(TARGETS)} goals; {best['model']} is recommended because it is faster "
+                       f"({best['seconds']:.0f} s per answer against "
+                       + ", ".join(f"{m['seconds']:.0f} s" for m in tied) + ").")
+            # Only mention a higher average that still shows once rounded to whole percent.
+            ahead = [m for m in tied if pct(m["average"]) != pct(best["average"]) and m["average"] > best["average"]]
+            if ahead:
+                out.append(and_list([m["model"] for m in ahead]) + " scored slightly higher on the average of "
+                           f"the {number(len(TARGETS))} measures ({pct(max(m['average'] for m in ahead))} against "
+                           f"{pct(best['average'])}), a difference within the uncertainty of this question set.")
         else:
             out.append(f"{best['model']} met {best['met']} of {len(TARGETS)} goals, the most of the "
                        f"{len(models)} models compared.")
@@ -379,8 +490,9 @@ def llm_summary(models: list[dict], headline: str, bullets: list[str]) -> str:
               "question-answering assistant for a non-technical manager. Use only the facts given; do not add "
               "numbers that are not in them.\n\n" + json.dumps(facts, indent=1))
     reply = ollama.Client(host=settings.LLM_BASE_URL).chat(
-        model=settings.JUDGE_MODEL, messages=[{"role": "user", "content": prompt}], think=False)
-    return reply.message.content.strip()
+        model=models[0]["run"]["run"]["judge"], messages=[{"role": "user", "content": prompt}], think=False)
+    # Plain text for the PDF: drop Markdown emphasis and headings the model may add anyway.
+    return re.sub(r"\*{1,2}([^*]+)\*{1,2}|^#+\s*", r"\1", reply.message.content.strip(), flags=re.M)
 
 
 # ---------- charts ----------
@@ -388,7 +500,8 @@ def llm_summary(models: list[dict], headline: str, bullets: list[str]) -> str:
 def chart_targets(models: list[dict], path: Path) -> None:
     """One panel per measure: each model's mean with its 95% interval, target dashed."""
     plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 9})
-    fig, axes = plt.subplots(3, 2, figsize=(7.5, 1.6 + 3 * (0.55 + 0.32 * len(models))), sharex=True)
+    rows = math.ceil(len(TARGETS) / 2)
+    fig, axes = plt.subplots(rows, 2, figsize=(7.5, 1.6 + rows * (0.55 + 0.32 * len(models))), sharex=True)
     names = [m["model"] for m in models]
     ys = list(range(len(models)))[::-1]
     for ax, (key, label, target, kind) in zip(axes.flat, TARGETS):
@@ -411,7 +524,10 @@ def chart_targets(models: list[dict], path: Path) -> None:
         ax.grid(axis="x", color="#e5e7eb", linewidth=0.6)
         ax.spines[["top", "right", "left"]].set_visible(False)
         ax.tick_params(axis="y", length=0)
-    for ax in axes[-1]:
+    for ax in axes.flat[len(TARGETS):]:  # odd number of goals: hide the empty panel, label the one above
+        ax.set_visible(False)
+        axes.flat[list(axes.flat).index(ax) - 2].xaxis.set_tick_params(labelbottom=True)
+    for ax in axes.flat:
         ax.set_xticks([0, 0.25, 0.5, 0.75, 1], ["0%", "25%", "50%", "75%", "100%"])
     fig.suptitle(f"Scores against goals (dashed lines); {models[0]['model']} in blue, lines show the likely range",
                  x=0.02, ha="left", fontsize=10, fontweight="bold")
@@ -429,7 +545,7 @@ def chart_speed(models: list[dict], path: Path) -> None:
         ax.annotate(f"{m['model']}\n{m['met']} of {len(TARGETS)} goals met", (m["seconds"], m["average"]),
                     xytext=(8, 0), textcoords="offset points", va="center", fontsize=8)
     ax.set_xlabel("Typical seconds per answer")
-    ax.set_ylabel("Average score across the six measures")
+    ax.set_ylabel(f"Average score across the {number(len(TARGETS))} measures")
     ax.yaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1.0, decimals=0))
     xs = [m["seconds"] for m in models]
     ax.set_xlim(0, max(xs) * 1.35 + 1)
@@ -459,7 +575,8 @@ def image(path: Path, width: float) -> Image:
     return Image(str(path), width=width, height=width * h / w)
 
 
-def build_pdf(models: list[dict], skipped: list[dict], out: Path, summary_text: str | None) -> None:
+def build_pdf(models: list[dict], skipped: list[dict], out: Path, summary_text: str | None,
+              checks: list[dict] | None = None) -> None:
     register_fonts()
     base = ParagraphStyle("base", fontName="DejaVu", fontSize=9.5, leading=13.5, alignment=TA_LEFT)
     small = ParagraphStyle("small", parent=base, fontSize=8, leading=10.5, textColor=colors.HexColor("#4b5563"))
@@ -507,7 +624,20 @@ def build_pdf(models: list[dict], skipped: list[dict], out: Path, summary_text: 
     ]
     if ex["work"]:
         story += [P("What still needs work", h3), bullets_of(ex["work"])]
-    story += [P("How sure we are", h3), P(ex["confidence"])]
+    confidence = ex["confidence"]
+    if judge_of(first)[1] < 16_384:
+        confidence += (" The AI grader's working memory (4,096 tokens) was too small to hold all the manual pages "
+                       "for some questions, so it sometimes graded against shortened pages. Its first three "
+                       "scores are less reliable; a re-scoring with a larger working memory is planned.")
+    for c in checks or []:
+        same = c["recommends"] == ex["model"]["model"]
+        confidence += (f" A second AI grader ({c['judge'][0]}) re-scored the same answers and "
+                       + ("recommends the same model." if same else
+                          f"would recommend {c['recommends']} instead, so treat the choice as a close call."
+                          + (" That grader could only read shortened manual pages (4,096-token working memory), "
+                             "so its scores are less reliable than the main grader's." if c["judge"][1] < 16_384
+                             else "")))
+    story += [P("How sure we are", h3), P(confidence)]
 
     # ----- How the evaluation works (non-technical) -----
     steps = [
@@ -516,7 +646,7 @@ def build_pdf(models: list[dict], skipped: list[dict], out: Path, summary_text: 
         "Each AI model answered every question exactly the way staff use the assistant: same search, same "
         "manual pages, same instructions.",
         f"A separate AI model acting as a grader ({meta['judge']}) compared each answer with the manual pages "
-        "to score the first three measures below. The others were counted automatically: which pages were "
+        "to score the first three measures below and answer correctness. The others were counted automatically: which pages were "
         "found and cited, and whether the assistant said “not covered”.",
         "We compared each model's results with quality goals set before testing, and timed every answer.",
         "The recommended model is the one that meets the most goals. When models tie, the faster one is "
@@ -530,6 +660,9 @@ def build_pdf(models: list[dict], skipped: list[dict], out: Path, summary_text: 
     definitions.append([Paragraph("<b>Answer speed</b>", cell),
                         P("The typical (median) time from asking a question to getting the full answer.", cell),
                         P("No fixed goal", cell)])
+    for _, name, _, meaning, _, better in EXTRA:
+        definitions.append([Paragraph(f"<b>{escape(name)}</b>", cell), P(meaning, cell),
+                            P(f"No fixed goal; {better} is better", cell)])
     story += [
         P("How the evaluation works", h2),
         P("An evaluation is a test run: we ask the assistant questions whose answers we already know, and "
@@ -545,6 +678,8 @@ def build_pdf(models: list[dict], skipped: list[dict], out: Path, summary_text: 
             "test questions.",
             "Ranges in brackets show how much a score could move by chance with this many questions. When two "
             "models' ranges overlap, treat them as tied.",
+            f"The last {number(len(EXTRA))} measures have no goal yet, so they don't affect the recommendation. They are shown "
+            "below the goals in the results table.",
         ]),
     ]
 
@@ -577,6 +712,13 @@ def build_pdf(models: list[dict], skipped: list[dict], out: Path, summary_text: 
     rows.append([Paragraph("Said “not covered” wrongly<br/><font size='7' color='#6b7280'>false refusals</font>",
                            cell)] + [P(fmt(m["false_refusal"], "rate"), cell) for m in models])
     rows.append([P("Answer speed (median seconds)", cell)] + [P(f"{m['seconds']:.1f}", cell) for m in models])
+    for key, name, tech, _, kind, better in EXTRA:
+        cells = []
+        for m in models:
+            v = m["run"]["summary"].get(key)
+            cells.append(P("–" if v is None else f"{v:.1f} s" if kind == "seconds" else fmt(v, kind), cell))
+        rows.append([Paragraph(f"{escape(name)}<br/><font size='7' color='#6b7280'>{escape(tech)} · "
+                               f"{better} is better · no goal</font>", cell)] + cells)
     width = 7.0 * inch
     first_col = 2.5 * inch
     table = Table(rows, colWidths=[first_col] + [(width - first_col) / len(models)] * len(models), repeatRows=1)
@@ -614,6 +756,33 @@ def build_pdf(models: list[dict], skipped: list[dict], out: Path, summary_text: 
             story.append(KeepTogether(section + [P(f"{m['model']} ({len(found)})", lead), t, Spacer(1, 10)]))
             section = []
 
+        if checks:
+            story.append(P("Grading check: a second judge", h3))
+            story.append(P(f"The same answers were scored again by another judge. Only the three judge-graded "
+                           f"measures can change; the others are counted, not judged. Main judge: "
+                           f"{judge_label(judge_of(first))}.", small))
+            for c in checks:
+                rows = [[P("Model", cell)] + [Paragraph(f"{escape(PLAIN[k][0])}<br/>main / second", cell) for k in JUDGED]
+                        + [Paragraph("Goals met<br/>main / second", cell)]]
+                for m in models:
+                    o = c["scored"][m["model"]]
+                    rows.append([P(m["model"], cell)] + [
+                        P(f"{fmt(m['measures'][k]['mean'])} / {fmt(o['measures'][k]['mean'])}", cell)
+                        for k in JUDGED] + [P(f"{m['met']} / {o['met']}", cell)])
+                t = Table(rows, colWidths=[1.4 * inch, 1.45 * inch, 1.45 * inch, 1.45 * inch, 1.25 * inch],
+                          repeatRows=1)
+                t.setStyle(TableStyle([
+                    ("LINEBELOW", (0, 0), (-1, 0), 0.8, colors.HexColor("#111827")),
+                    ("LINEBELOW", (0, 1), (-1, -1), 0.3, colors.HexColor("#e5e7eb")),
+                    ("VALIGN", (0, 0), (-1, -1), "TOP")]))
+                note = (f"Second judge: {judge_label(c['judge'])}; it would recommend {c['recommends']}"
+                        f"{' (same as the main judge)' if c['recommends'] == ex['model']['model'] else ''}. "
+                        f"It failed to score {c['errors']} item(s).")
+                if c["judge"][1] < 16_384:
+                    note += (" Its context of 4,096 tokens was too small for all the full pages, so it often read "
+                             "truncated pages; its scores are less reliable.")
+                story.append(KeepTogether([t, Spacer(1, 3), P(note, small), Spacer(1, 8)]))
+
         story += [
             P("Technical method", h3),
             P("Each model answered through the full pipeline (hybrid vector and BM25 search, cross-encoder "
@@ -623,7 +792,7 @@ def build_pdf(models: list[dict], skipped: list[dict], out: Path, summary_text: 
               "intervals over questions (2,000 resamples).", small),
             Spacer(1, 4),
             P(f"Settings: embeddings {meta['embed_model']}, re-ranker {meta['rerank_model']}, judge "
-              f"{meta['judge']}. Runs compared: " + "; ".join(
+              f"{judge_label(judge_of(first))}. Runs compared: " + "; ".join(
                   f"{m['model']} ({m['run']['run']['started'].replace('T', ' ')[:16]}, thinking "
                   f"{'on' if m['run']['run']['thinking'] else 'off'})" for m in models) + ".", small),
         ]
@@ -648,15 +817,17 @@ def main() -> None:
     parser.add_argument("--out", type=Path, default=EVAL_DIR / "eval_report.pdf", help="PDF to write")
     parser.add_argument("--llm-summary", action="store_true",
                         help="add a short written summary by the judge model (labelled as AI-written)")
+    parser.add_argument("--judge", help="use runs scored by this judge (default: the most recently used judge)")
     args = parser.parse_args()
 
-    runs, skipped = load_runs(args.runs_dir)
+    runs, skipped, other_judges = load_runs(args.runs_dir, args.judge)
     models = score_models(runs)
+    checks = judge_check(models, other_judges)
     summary_text = None
     if args.llm_summary:
         headline, bullets = conclusions(models)
         summary_text = llm_summary(models, headline, bullets)
-    build_pdf(models, skipped, args.out, summary_text)
+    build_pdf(models, skipped, args.out, summary_text, checks)
     print(f"Wrote {args.out} ({len(models)} model(s), {len(skipped)} run(s) left out)")
 
 

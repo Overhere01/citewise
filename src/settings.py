@@ -17,7 +17,7 @@ LLM_MODEL = os.getenv("LLM_MODEL", "qwen3:8b")
 JUDGE_MODEL = os.getenv("JUDGE_MODEL", "qwen3:8b")  # scores eval answers; keep fixed across runs
 LLM_THINKING = os.getenv("LLM_THINKING", "true").lower() in ("1", "true", "yes")
 EMBED_MODEL = os.getenv("EMBED_MODEL", "nomic-embed-text")
-RERANK_MODEL = os.getenv("RERANK_MODEL", "cross-encoder/ms-marco-MiniLM-L-6-v2")
+RERANK_MODEL = os.getenv("RERANK_MODEL", "BAAI/bge-reranker-base")
 
 
 def _hf_cached(repo_id: str) -> bool:

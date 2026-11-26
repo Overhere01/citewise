@@ -3,3 +3,16 @@ chroma_db/
 .venv/
 __pycache__/
 .DS_Store
+
+# Documents and question sets added through the app stay local (the repo is
+# public); only the FDA Food Code sample is committed.
+data/raw/*
+!data/raw/.gitkeep
+!data/raw/fda-food-code-2026.pdf
+data/processed/*
+!data/processed/.gitkeep
+!data/processed/fda-food-code-2026.json
+!data/processed/fda-food-code-2026.md
+eval/uploads/
+eval/runs-*/
+.jobs/

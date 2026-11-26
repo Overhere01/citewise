@@ -23,10 +23,12 @@ A: Poultry must be cooked to 74°C (165°F) or above for less than 1 second
 - **Hybrid search.** Meaning-based vector search finds paraphrases; keyword
   (BM25) search finds exact terms such as "chlorine" or "poultry". The two
   rankings are fused.
-- **Re-ranking.** A small cross-encoder (`ms-marco-MiniLM-L-6-v2`) reads the
-  question with each of the top 20 candidates and keeps the best 5. On a
-  10-question check, this raised how often the page holding the governing
-  rule was retrieved from 8 to 10 out of 10.
+- **Re-ranking.** A cross-encoder (`bge-reranker-base`) reads the question
+  with each of the top 20 candidates and orders them by how well they answer
+  it; the model gets the best 8 distinct pages. On the 40 answerable eval
+  questions, this found the page holding the answer for 35, against 29 with
+  the earlier setup (`ms-marco-MiniLM-L-6-v2`, best 5 chunks).
+  `uv run python eval/retrieval_check.py` measures this in about a minute.
 - **Whole pages to the model.** Search runs on small chunks, but the model
   reads each match's full page, so a rule split across two chunks still
   arrives intact.
@@ -35,8 +37,10 @@ A: Poultry must be cooked to 74°C (165°F) or above for less than 1 second
   models that support it, such as `qwen3`.
 - **Desktop launcher.** Double-click `SOP Assistant.command` to start Ollama,
   start the app and open it in your browser.
-- **Evaluation.** `eval/run_eval.py` scores any model on a hand-written question
-  set with RAGAS and compares runs side by side.
+- **Add documents in the app.** Upload PDFs on the Documents page; the index
+  is rebuilt in the background.
+- **Evaluation.** Score any models on a question set with RAGAS, from the app's
+  Evaluation page or the command line, and get a PDF report that recommends one.
 
 ## How it works
 
@@ -71,6 +75,7 @@ cd sop-assistant
 uv sync
 ollama pull qwen3:8b
 ollama pull nomic-embed-text
+ollama pull gemma3:27b        # only needed to run evaluations (the grader, 17 GB)
 cp .env.example .env
 uv run python src/ingest.py
 ```
@@ -106,8 +111,42 @@ uv run python src/query.py --model qwen2.5:32b "What temperature must leftovers 
 Answers take about 15–50 seconds with `qwen3:8b` and thinking on. Each question
 is answered on its own: follow-up questions don't remember earlier ones.
 
-**Adding documents:** put PDFs in `data/raw/` and run `uv run python src/ingest.py`
-again. Add `--reparse` if you replace a PDF with a new version under the same name.
+The app has three pages, listed in the sidebar:
+
+- **Ask:** the chat. Pick the answer model in the sidebar.
+- **Documents:** see which PDFs are searchable, upload new ones (or a new
+  version of an existing one), and rebuild the index. The Ask page is
+  unavailable until rebuilding finishes.
+- **Evaluation:** choose the built-in question set or upload your own, check
+  it, pick the models to test, and start the run (about 3 hours per model for
+  50 questions with the gemma3:27b grader). Download the PDF report when it
+  finishes.
+
+**Long jobs (indexing and evals) run in the background.** Before you start
+one, the page shows how long it should take and when it should be done. While
+it runs:
+
+- the page shows its progress, time left and expected finish time, and the
+  sidebar shows a short status on every page;
+- it keeps going if you close the page or the browser;
+- **Pause** stops it at the next safe point (after the current question,
+  document or batch of chunks) so nothing is lost, and **Resume** continues
+  from there. A PDF that Docling is converting can't pause partway through, so
+  the pause waits until that document is finished. **Stop** ends the job, and
+  its work so far isn't kept.
+
+Estimates get better with use. Indexing times come from the last rebuild on
+this Mac (`chroma_db/timings.json`, written by `ingest.py`). Eval times come
+from earlier runs with the same grader. Time spent paused isn't counted. To
+check a job from Terminal, run `uv run python src/jobs.py`.
+
+Only one background job runs at a time. Uploaded documents and question sets
+stay on your Mac: git ignores everything in `data/raw/` except the Food Code
+sample, and `eval/uploads/`.
+
+**Adding documents from Terminal:** put PDFs in `data/raw/` and run
+`uv run python src/ingest.py` again. Add `--reparse` if you replace a PDF with a
+new version under the same name.
 
 ## Configuration
 
@@ -118,8 +157,8 @@ Settings live in `.env` (copy `.env.example`):
 | `LLM_MODEL` | `qwen3:8b` | Default answer model (the app's picker overrides it) |
 | `LLM_THINKING` | `true` | Use thinking for models that support it; slower, more careful |
 | `EMBED_MODEL` | `nomic-embed-text` | Embedding model; changing it needs a re-ingest |
-| `RERANK_MODEL` | `cross-encoder/ms-marco-MiniLM-L-6-v2` | Re-ranker |
-| `JUDGE_MODEL` | `qwen3:8b` | Model that scores eval answers; keep it fixed across runs |
+| `RERANK_MODEL` | `BAAI/bge-reranker-base` | Re-ranker |
+| `JUDGE_MODEL` | `gemma3:27b` | Model that grades eval answers; keep it fixed across runs |
 | `LLM_BASE_URL` | `http://localhost:11434` | Ollama address |
 | `CHROMA_PATH` | `./chroma_db` | Where the index is stored |
 
@@ -142,10 +181,30 @@ uv run python eval/run_eval.py --limit 5             # quick check
 ```
 
 Each run is saved in `eval/runs/`, and `eval/results.md` compares all runs:
-RAGAS faithfulness, answer relevancy and context precision, retrieval and
-citation hit rates, refusal accuracy and answer time. A 50-question run takes
-about 35–45 minutes with `qwen3:8b`. Add `--runs-dir <folder>` to keep trial
+RAGAS faithfulness, answer relevancy, context precision and answer correctness
+(the share of the expected answer's facts the answer states); retrieval hit
+rate and Recall@K; citation hit rate and citation validity (every cited page
+was actually retrieved); hallucination rate; refusal accuracy; and median,
+90th-percentile and first-token answer times. A 50-question run takes about
+3 hours per model with the gemma3:27b grader, mostly grading. Add `--runs-dir <folder>` to keep trial
 runs out of `eval/runs/`.
+
+**The grader.** A separate model (`JUDGE_MODEL`, default `gemma3:27b`) grades
+faithfulness, relevancy, context precision and correctness for every model, so scores are
+comparable. It shouldn't be one of the models being compared, since a model
+tends to favour answers like its own. The grader reads eight full pages per
+question, more than Ollama's default 4,096-token context, so the eval runs it
+as a local copy with a 16,384-token context (`judge-<model>:ctx16k`, created
+automatically; it shares the original's files).
+
+**Re-grading without re-answering:** to grade saved runs with another judge,
+
+```bash
+uv run python eval/rejudge.py --judge gemma3:27b     # latest run of each model
+```
+
+The answers, timings and page results are kept; only the three graded
+measures are scored again, into a new run file next to the original.
 
 **PDF report:** turn the saved runs into `eval/eval_report.pdf`:
 
@@ -154,7 +213,10 @@ uv run python eval/report.py                  # latest run of each model
 uv run python eval/report.py --llm-summary    # plus a short AI-written summary
 ```
 
-The report compares the latest run of each model on the same question set.
+The report compares the latest run of each model on the same question set,
+all graded by the same judge (the most recently used one, or `--judge`). If the
+same answers were also graded by another judge, a "grading check" section
+compares the two.
 It opens with a plain-language executive summary (the recommended model, why,
 what still needs work and how far to trust the result) and a non-technical
 explanation of how the evaluation works, with a definition of each measure.
@@ -171,20 +233,37 @@ labelled as such.
 | Context precision | ≥ 0.70 |
 | Retrieval hit rate | ≥ 90% |
 | Citation hit rate | ≥ 90% |
+| Citation validity (every cited page was retrieved) | ≥ 95% |
 | Correct refusals | ≥ 90% |
 
-Targets are set in `TARGETS` at the top of `eval/report.py`.
+Targets are set in `TARGETS` at the top of `eval/report.py`. The report also
+shows answer correctness, Recall@K, hallucination rate,
+90th-percentile latency and time to first token, without goals (`EXTRA` in the
+same file); they don't affect the recommendation until given a target there.
+Citation validity is a goal because a reference to a page the assistant never
+read is invented: staff who check it won't find the answer. Without it, the
+Food Code eval recommended gemma4:e2b for its speed, even though 16% of its
+answers with page references cited pages it never read.
 
 ## Project layout
 
 ```
 ├── SOP Assistant.command   # double-click launcher
-├── app.py                  # Streamlit chat UI
+├── app.py                  # Streamlit app: page navigation
+├── ui/
+│   ├── chat.py             # Ask page
+│   ├── documents.py        # Documents page: upload PDFs, rebuild the index
+│   ├── evaluation.py       # Evaluation page: question sets, runs, reports
+│   ├── estimates.py        # time estimates and progress for background jobs
+│   └── common.py           # shared helpers (model list, job status panel)
 ├── src/
 │   ├── settings.py         # .env settings, shared by everything
 │   ├── ingest.py           # parse, chunk, embed, store
-│   └── query.py            # hybrid search, re-rank, answer with citations
+│   ├── query.py            # hybrid search, re-rank, answer with citations
+│   └── jobs.py             # background jobs: start, pause, resume, stop
 ├── eval/run_eval.py        # RAGAS scoring and run comparison
+├── eval/rejudge.py         # re-grade saved runs with another judge
+├── eval/retrieval_check.py # retrieval hit rate per pipeline stage, no LLM
 ├── eval/report.py          # PDF report with charts and conclusions
 ├── data/raw/               # source PDFs (public documents only)
 ├── data/processed/         # Docling output (JSON + Markdown)
@@ -203,5 +282,10 @@ Targets are set in `TARGETS` at the top of `eval/report.py`.
 
 Built with [Claude Code](https://claude.com/claude-code), which helped with
 environment setup, the ingest, query, app and eval scripts, retrieval tuning
-and this README. The eval questions are written by hand, so the scores measure
-the assistant rather than the AI tool that helped build it.
+and this README. The 50 eval questions in `eval/questions.jsonl` were drafted by
+Claude Code from the Food Code text, with every expected answer and page
+checked against the page itself, then reviewed and approved by the project's
+author ([eval/questions-review.md](eval/questions-review.md)). Because an AI
+drafted them, the scores partly reflect how that AI chose to test the
+assistant. Eight questions are close to ones used to tune retrieval and are
+marked in the review file.

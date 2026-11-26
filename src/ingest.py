@@ -6,11 +6,13 @@ Usage:
     uv run python src/ingest.py --reparse  # ignore cached Docling output
 
 Each run rebuilds the Chroma collection from scratch, so re-running never
-creates duplicate chunks.
+creates duplicate chunks. It saves how long each step took per page and per
+chunk (chroma_db/timings.json), which the app uses to estimate the next run.
 """
 
 import argparse
 import json
+import time
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -19,10 +21,14 @@ from llama_index.core import Document, StorageContext, VectorStoreIndex
 from llama_index.core.node_parser import SentenceSplitter
 from llama_index.vector_stores.chroma import ChromaVectorStore
 
+import jobs
 import settings
+from jobs import checkpoint
 
 CHUNK_SIZE = 512  # tokens
 CHUNK_OVERLAP = 64
+EMBED_BATCH = 100  # chunks embedded between pause points
+TIMINGS_FILE = settings.CHROMA_PATH / "timings.json"
 
 
 def load_or_convert(pdf: Path, reparse: bool) -> DoclingDocument:
@@ -77,11 +83,20 @@ def main() -> None:
     if not pdfs:
         raise SystemExit(f"No PDFs found in {settings.RAW_DIR}")
 
+    def work_time() -> float:  # wall time minus pauses
+        return time.time() - jobs.paused_seconds
+
+    timings = {"convert": [0.0, 0], "load": [0.0, 0], "embed": [0.0, 0]}  # step -> [seconds, pages or chunks]
     documents: list[Document] = []
-    for pdf in pdfs:
-        print(f"{pdf.name}")
+    for i, pdf in enumerate(pdfs, start=1):
+        checkpoint()  # app jobs can pause here, between PDFs
+        print(f"[{i}/{len(pdfs)}] {pdf.name}")
+        step = "load" if (settings.PROCESSED_DIR / f"{pdf.stem}.json").exists() and not args.reparse else "convert"
+        t = work_time()
         doc = load_or_convert(pdf, args.reparse)
         pages = list(page_documents(doc, pdf.name))
+        timings[step][0] += work_time() - t
+        timings[step][1] += len(doc.pages)
         print(f"  {len(pages)} pages with text")
         documents.extend(pages)
 
@@ -103,8 +118,28 @@ def main() -> None:
     settings.PAGES_FILE.write_text(json.dumps({d.id_: d.text for d in documents}))
 
     print(f"Embedding with {settings.EMBED_MODEL}...")
-    VectorStoreIndex(nodes, storage_context=storage, embed_model=settings.embed_model(), show_progress=True)
-    print(f"Stored {collection.count()} chunks in {settings.CHROMA_PATH.relative_to(settings.PROJECT_ROOT)}/")
+    index = VectorStoreIndex([], storage_context=storage, embed_model=settings.embed_model())
+    t = work_time()
+    for k in range(0, len(nodes), EMBED_BATCH):
+        checkpoint()  # and between embedding batches
+        index.insert_nodes(nodes[k:k + EMBED_BATCH])
+        print(f"  embedded {min(k + EMBED_BATCH, len(nodes))}/{len(nodes)} chunks")
+    timings["embed"] = [work_time() - t, len(nodes)]
+    where = settings.CHROMA_PATH
+    if where.is_relative_to(settings.PROJECT_ROOT):
+        where = where.relative_to(settings.PROJECT_ROOT)
+    print(f"Stored {collection.count()} chunks in {where}/")
+
+    # Seconds per page (convert, load) and per chunk (embed), plus chunks per page, for the app's estimates.
+    try:
+        saved = json.loads(TIMINGS_FILE.read_text())
+    except (FileNotFoundError, json.JSONDecodeError):
+        saved = {}
+    for name, (secs, count) in timings.items():
+        if count:
+            saved[f"{name}_seconds"] = round(secs / count, 4)
+    saved["chunks_per_page"] = round(len(nodes) / max(1, sum(timings[s][1] for s in ("convert", "load"))), 3)
+    TIMINGS_FILE.write_text(json.dumps(saved, indent=2))
 
 
 if __name__ == "__main__":

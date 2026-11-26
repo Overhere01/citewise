@@ -11,6 +11,7 @@ import argparse
 import functools
 import json
 import sys
+from collections.abc import Iterator
 from dataclasses import dataclass
 
 import settings  # first: puts Hugging Face in offline mode before anything imports it
@@ -27,7 +28,7 @@ from llama_index.llms.ollama import Ollama
 from llama_index.retrievers.bm25 import BM25Retriever
 from llama_index.vector_stores.chroma import ChromaVectorStore
 
-TOP_K = 5  # chunks kept after re-ranking; each is expanded to its full page
+TOP_K = 8  # distinct pages the LLM reads (8 found the answer page for 35/40 eval questions, 5 for 27-29)
 CANDIDATES = 20  # excerpts each retriever proposes before fusion
 NO_ANSWER = "The documents provided don't cover this."
 
@@ -64,6 +65,12 @@ class Answer:
     sources: list[Source]
 
 
+@dataclass
+class StreamingAnswer:
+    tokens: Iterator[str]  # the answer text, piece by piece as the model writes it
+    sources: list[Source]
+
+
 class IndexMissingError(RuntimeError):
     pass
 
@@ -74,10 +81,13 @@ class PageExpander(BaseNodePostprocessor):
     Search works best on small chunks, but a rule can be split across two
     chunks (e.g. the lead-in in one, the poultry temperature in the next).
     Giving the LLM the whole page keeps such rules intact. Pages appearing
-    more than once are kept only at their best rank.
+    more than once are kept only at their best rank, and the first `top_k`
+    distinct pages are kept (so several chunks of one page don't crowd out
+    other pages).
     """
 
     pages: dict[str, str]
+    top_k: int = TOP_K
 
     def _postprocess_nodes(self, nodes, query_bundle=None):
         seen, out = set(), []
@@ -93,6 +103,8 @@ class PageExpander(BaseNodePostprocessor):
                 excluded_embed_metadata_keys=n.node.excluded_embed_metadata_keys,
             )
             out.append(NodeWithScore(node=page, score=n.score))
+            if len(out) == self.top_k:
+                break
         return out
 
 
@@ -145,18 +157,20 @@ def _retrieval():
         use_async=False,
     )
     # A cross-encoder reads the question together with each candidate and
-    # keeps the TOP_K that actually answer it. This is what lifts the rule
-    # text above background discussion of the same topic.
-    rerank = SentenceTransformerRerank(model=settings.RERANK_MODEL, top_n=TOP_K)
+    # orders them by how well they answer it. This is what lifts the rule
+    # text above background discussion of the same topic. All candidates are
+    # kept in that order; PageExpander then takes the best TOP_K distinct pages.
+    rerank = SentenceTransformerRerank(model=settings.RERANK_MODEL, top_n=CANDIDATES)
     expand = PageExpander(pages=json.loads(settings.PAGES_FILE.read_text()))
     return retriever, [rerank, expand]
 
 
 @functools.cache  # one engine per model; the Streamlit app reuses it across questions
-def _query_engine(model: str):
+def _query_engine(model: str, streaming: bool = False):
     retriever, postprocessors = _retrieval()
     return RetrieverQueryEngine.from_args(
-        retriever, llm=_llm(model), text_qa_template=QA_PROMPT, node_postprocessors=postprocessors
+        retriever, llm=_llm(model), text_qa_template=QA_PROMPT, node_postprocessors=postprocessors,
+        streaming=streaming,
     )
 
 
@@ -176,10 +190,8 @@ def retrieve_nodes(question: str):
     return _query_engine(settings.LLM_MODEL).retrieve(QueryBundle(question))
 
 
-def ask(question: str, model: str | None = None) -> Answer:
-    """Answer a question. `model` overrides LLM_MODEL from .env (any Ollama model)."""
-    response = _query_engine(model or settings.LLM_MODEL).query(question)
-    sources = [
+def _sources(response) -> list[Source]:
+    return [
         Source(
             source=n.node.metadata.get("source", "?"),
             page=int(n.node.metadata.get("page", 0)),
@@ -188,7 +200,19 @@ def ask(question: str, model: str | None = None) -> Answer:
         )
         for n in response.source_nodes
     ]
-    return Answer(text=str(response).strip(), sources=sources)
+
+
+def ask(question: str, model: str | None = None) -> Answer:
+    """Answer a question. `model` overrides LLM_MODEL from .env (any Ollama model)."""
+    response = _query_engine(model or settings.LLM_MODEL).query(question)
+    return Answer(text=str(response).strip(), sources=_sources(response))
+
+
+def stream(question: str, model: str | None = None) -> StreamingAnswer:
+    """Like ask(), but the answer arrives piece by piece. The search runs before this returns, so
+    `sources` is ready at once; a thinking model's reasoning happens before the first piece."""
+    response = _query_engine(model or settings.LLM_MODEL, streaming=True).query(question)
+    return StreamingAnswer(tokens=(t for t in response.response_gen if t), sources=_sources(response))
 
 
 def main() -> None:
