@@ -289,3 +289,8 @@ author ([eval/questions-review.md](eval/questions-review.md)). Because an AI
 drafted them, the scores partly reflect how that AI chose to test the
 assistant. Eight questions are close to ones used to tune retrieval and are
 marked in the review file.
+
+## License
+
+MIT, see [LICENSE](LICENSE). The FDA Food Code in `data/` is a US government
+work and is in the public domain.
