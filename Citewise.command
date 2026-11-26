@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Double-click to start the SOP Assistant.
+# Double-click to start Citewise.
 # Starts Ollama if it isn't running, starts the app, and opens it in your
 # browser. Close this Terminal window (or press Ctrl-C) to stop the app.
 
@@ -11,7 +11,7 @@ OLLAMA_URL="http://localhost:11434/api/tags"
 up() { curl -s -o /dev/null --max-time 2 "$1"; }
 
 if up "$APP_URL"; then
-  echo "SOP Assistant is already running; opening it."
+  echo "Citewise is already running; opening it."
   open "$APP_URL"
   exit 0
 fi
@@ -27,7 +27,7 @@ if ! up "$OLLAMA_URL"; then
   exit 1
 fi
 
-echo "Starting SOP Assistant at $APP_URL"
+echo "Starting Citewise at $APP_URL"
 echo "Keep this window open while you use it; close it to stop the app."
 # Headless skips Streamlit's first-run email prompt, which would otherwise
 # wait for typing here; the browser is opened below once the app answers.

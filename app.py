@@ -1,4 +1,4 @@
-"""Streamlit app for the SOP Assistant.
+"""Streamlit app for Citewise.
 
 Usage:
     uv run streamlit run app.py
@@ -21,7 +21,7 @@ import settings  # noqa: E402,F401  (first: puts Hugging Face in offline mode)
 
 from common import sidebar_status  # noqa: E402
 
-st.set_page_config(page_title="SOP Assistant", page_icon="📘")
+st.set_page_config(page_title="Citewise", page_icon="📘")
 documents = st.Page(ROOT / "ui" / "documents.py", title="Documents", icon="📄")
 evaluation = st.Page(ROOT / "ui" / "evaluation.py", title="Evaluation", icon="📊")
 page = st.navigation([st.Page(ROOT / "ui" / "chat.py", title="Ask", icon="💬", default=True), documents, evaluation])

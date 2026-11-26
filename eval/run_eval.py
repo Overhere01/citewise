@@ -1,4 +1,4 @@
-"""Score the SOP Assistant on the hand-written eval set, for any answer model.
+"""Score Citewise on the hand-written eval set, for any answer model.
 
 Usage:
     uv run python eval/run_eval.py                        # answer model from .env

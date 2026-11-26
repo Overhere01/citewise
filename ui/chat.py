@@ -10,7 +10,7 @@ import settings
 from common import installed_chat_models, refresh_index_if_changed
 from query import IndexMissingError, stream, uses_thinking
 
-st.title("SOP Assistant")
+st.title("Citewise")
 st.caption("Answers come only from your documents, with page citations. Everything runs locally.")
 
 refresh_index_if_changed()

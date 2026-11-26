@@ -613,11 +613,11 @@ def build_pdf(models: list[dict], skipped: list[dict], out: Path, summary_text: 
                                   ("TOPPADDING", (0, 0), (-1, -1), 10), ("BOTTOMPADDING", (0, 0), (-1, -1), 10),
                                   ("LEFTPADDING", (0, 0), (-1, -1), 12)]))
     story = [
-        P("SOP Assistant evaluation report", h1),
+        P("Citewise evaluation report", h1),
         P(f"{datetime.now():%B %-d, %Y} · {n} test questions · {compared}", small),
         Spacer(1, 6),
         P("Executive summary", h2),
-        P("We tested which AI model should power the SOP Assistant, the tool that answers staff questions "
+        P("We tested which AI model should power Citewise, the tool that answers staff questions "
           "from the operations manual and shows the page each answer comes from."),
         Spacer(1, 8), box, Spacer(1, 4),
         P("Why we recommend it", h3), bullets_of(ex["why"]),
@@ -802,12 +802,12 @@ def build_pdf(models: list[dict], skipped: list[dict], out: Path, summary_text: 
         def footer(canvas, doc):
             canvas.setFont("DejaVu", 7.5)
             canvas.setFillColor(colors.HexColor("#6b7280"))
-            canvas.drawString(0.75 * inch, 0.5 * inch, "SOP Assistant evaluation report")
+            canvas.drawString(0.75 * inch, 0.5 * inch, "Citewise evaluation report")
             canvas.drawRightString(LETTER[0] - 0.75 * inch, 0.5 * inch, f"Page {doc.page}")
 
         doc = SimpleDocTemplate(str(out), pagesize=LETTER, leftMargin=0.75 * inch, rightMargin=0.75 * inch,
                                 topMargin=0.7 * inch, bottomMargin=0.8 * inch,
-                                title="SOP Assistant evaluation report", author="eval/report.py")
+                                title="Citewise evaluation report", author="eval/report.py")
         doc.build(story, onFirstPage=footer, onLaterPages=footer)
 
 

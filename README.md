@@ -1,9 +1,9 @@
-# SOP Assistant
+# Citewise
 
-Ask questions about standard operating procedure (SOP) manuals and get answers
-that cite the page they came from. Everything runs locally on a Mac with free,
-open-source software: no documents or questions leave the machine, and it
-works offline once set up.
+Ask questions about your own PDF documents (manuals, SOPs, policies,
+regulations) and get answers that cite the page they came from. Everything
+runs locally on a Mac with free, open-source software: no documents or
+questions leave the machine, and it works offline once set up.
 
 The test corpus is the public [FDA Food Code 2026](https://www.fda.gov/food/retail-food-protection/fda-food-code)
 (727 pages with text).
@@ -35,7 +35,7 @@ A: Poultry must be cooked to 74°C (165°F) or above for less than 1 second
 - **Model picker.** Choose any chat model installed in Ollama from the app's
   sidebar (or `--model` on the command line). "Thinking" is turned on only for
   models that support it, such as `qwen3`.
-- **Desktop launcher.** Double-click `SOP Assistant.command` to start Ollama,
+- **Desktop launcher.** Double-click `Citewise.command` to start Ollama,
   start the app and open it in your browser.
 - **Add documents in the app.** Upload PDFs on the Documents page; the index
   is rebuilt in the background.
@@ -87,12 +87,12 @@ Hugging Face models load from the local cache only.
 
 ## Usage
 
-**Desktop launcher:** double-click `SOP Assistant.command`. A Terminal window
+**Desktop launcher:** double-click `Citewise.command`. A Terminal window
 opens (keep it open; close it to stop the app) and the app opens at
 http://localhost:8501. To put it on your Desktop:
 
 ```bash
-ln -s "$PWD/SOP Assistant.command" ~/Desktop/
+ln -s "$PWD/Citewise.command" ~/Desktop/
 ```
 
 **From Terminal:**
@@ -248,7 +248,7 @@ answers with page references cited pages it never read.
 ## Project layout
 
 ```
-├── SOP Assistant.command   # double-click launcher
+├── Citewise.command        # double-click launcher
 ├── app.py                  # Streamlit app: page navigation
 ├── ui/
 │   ├── chat.py             # Ask page
