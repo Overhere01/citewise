@@ -8,7 +8,10 @@
     "embed_model": "nomic-embed-text",
     "rerank_model": "BAAI/bge-reranker-base",
     "top_k": 8,
-    "questions_file": "eval/questions.jsonl"
+    "questions_file": "eval/questions.jsonl",
+    "answering_seconds": 919,
+    "judging_seconds": 7691,
+    "timing_note": "answering/judging_seconds added later: the run's length is the time until the next run in the same job started"
   },
   "summary": {
     "questions": 50,
