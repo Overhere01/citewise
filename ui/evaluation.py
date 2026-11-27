@@ -49,7 +49,8 @@ JUDGE = dotenv_values(settings.PROJECT_ROOT / ".env").get("JUDGE_MODEL") or sett
 # ---------- 1. question set ----------
 st.subheader("1. Questions")
 uploads = sorted(UPLOADS.glob("*.jsonl")) if UPLOADS.exists() else []
-options = [f"{BUILT_IN.name} (built-in Food Code set)"] + [p.name for p in uploads] + [NEW_FILE]
+built_in = [f"{BUILT_IN.name} (built-in Food Code set)"] if BUILT_IN.exists() else []  # absent if deleted locally
+options = built_in + [p.name for p in uploads] + [NEW_FILE]
 choice = st.selectbox("Question set", options, disabled=busy is not None)
 questions_path, data = None, None
 if choice == NEW_FILE:
@@ -73,7 +74,7 @@ if choice == NEW_FILE:
     if upload:
         data = upload.getvalue()
 else:
-    questions_path = BUILT_IN if choice.startswith(BUILT_IN.name) else UPLOADS / choice
+    questions_path = BUILT_IN if choice in built_in else UPLOADS / choice
     data = questions_path.read_bytes()
 
 rows = []
