@@ -5,6 +5,7 @@ to offline mode, which those libraries read once when they are imported.
 """
 
 import os
+import re
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -40,6 +41,14 @@ PAGES_FILE = CHROMA_PATH / "pages.json"  # full page text, written by ingest.py
 
 RAW_DIR = PROJECT_ROOT / "data" / "raw"
 PROCESSED_DIR = PROJECT_ROOT / "data" / "processed"
+REMOVED_DIR = PROJECT_ROOT / "data" / "removed"  # documents removed in the app, kept so they can be restored
+
+
+def library_name(name: str) -> str:
+    """The file name a PDF gets in data/raw/ when uploaded in the app: no folders, and only letters,
+    digits, spaces, dots, dashes and underscores (anything else, such as an em dash, becomes "_")."""
+    stem = re.sub(r"[^A-Za-z0-9 ._-]", "_", Path(name).stem).strip(" .") or "document"
+    return f"{stem}.pdf"
 
 
 def embed_model() -> OllamaEmbedding:

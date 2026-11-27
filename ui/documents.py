@@ -1,12 +1,13 @@
-"""Documents page: add PDFs to data/raw/ and rebuild the search index."""
+"""Documents page: add PDFs to data/raw/, remove or restore them (via data/removed/),
+and rebuild the search index."""
 
-import re
 from datetime import datetime
 from pathlib import Path
 
 import streamlit as st
 
 import jobs
+import library
 import settings
 from common import background_notice, duration, indexed_documents, job_panel
 from estimates import library_plan
@@ -15,10 +16,7 @@ st.title("Documents")
 st.caption("The PDFs the assistant answers from. They stay on this Mac.")
 
 
-def safe_name(name: str) -> str:
-    """A plain file name for data/raw/: no folders, only letters, digits, spaces, dots, dashes, underscores."""
-    stem = re.sub(r"[^A-Za-z0-9 ._-]", "_", Path(name).stem).strip(" .") or "document"
-    return f"{stem}.pdf"
+safe_name = settings.library_name  # a plain file name for data/raw/
 
 
 busy = jobs.running()
@@ -42,7 +40,80 @@ else:
 stale = [name for name in indexed if not (settings.RAW_DIR / name).exists()]
 if stale:
     st.caption(f"Still in the index but no longer in data/raw/: {', '.join(stale)}. Rebuild the index to drop them.")
-st.caption("To remove a document, delete it from the data/raw/ folder, then rebuild the index.")
+
+WHILE_INDEXING = "The Ask page is unavailable until it finishes, including while it's paused."
+
+
+def plural(n: int, word: str = "document") -> str:
+    return f"{n} {word}{'s' if n != 1 else ''}"
+
+
+def fresh_key(name: str) -> str:
+    """A widget key that changes after each action, so a multiselect starts empty again."""
+    return f"{name}-{st.session_state.get(f'{name}-round', 0)}"
+
+
+def next_round(name: str) -> None:
+    st.session_state[f"{name}-round"] = st.session_state.get(f"{name}-round", 0) + 1
+
+
+# ---------- remove documents ----------
+st.subheader("Remove documents")
+gone = library.removed()
+if pdfs:
+    chosen = st.multiselect("Documents to remove", [p.name for p in pdfs], key=fresh_key("remove"),
+                            disabled=busy is not None,
+                            help="Moved to data/removed/, not deleted, so you can restore them below.")
+    left = len(pdfs) - len(chosen)
+    if chosen and left == 0:
+        st.warning("Keep at least one document: with an empty library the Ask page has nothing to answer from.")
+    elif chosen:
+        st.caption(f"Moves {plural(len(chosen), 'PDF')} and {'its' if len(chosen) == 1 else 'their'} parsed "
+                   f"copies to data/removed/, then rebuilds the index from the {plural(left)} left. "
+                   "Answers stop citing removed documents once the rebuild finishes.")
+        if library.SAMPLE in chosen:
+            st.info(f"{library.SAMPLE} is the sample committed to the repo: until you restore it, "
+                    "`git status` lists it as deleted.")
+        if busy is None:
+            background_notice(library_plan(drop=chosen)["total"], WHILE_INDEXING)
+    if st.button(f"Remove {plural(len(chosen))} and rebuild the index" if chosen else "Remove and rebuild the index",
+                 disabled=busy is not None or not chosen or left == 0):
+        plan = library_plan(drop=chosen)  # before the move: pages are read from data/raw/
+        library.remove(chosen)
+        jobs.start("ingest", f"Removing {', '.join(chosen)} and rebuilding the index",
+                   [jobs.python("src/ingest.py")], outputs={"plan": plan}, estimate=plan["total"])
+        next_round("remove")
+        st.rerun()
+elif not gone:
+    st.write("No documents to remove.")
+
+if gone:
+    with st.expander(f"Removed documents ({len(gone)}), kept in data/removed/"):
+        st.caption("Restoring puts a document back in the library and rebuilds the index. To free the space "
+                   "for good, delete the data/removed/ folder (or one of its dated folders) in Finder.")
+        labels = {r.label(): r for r in gone}
+        picked = [labels[k] for k in st.multiselect("Documents to restore", list(labels), key=fresh_key("restore"),
+                                                    disabled=busy is not None)]
+        clash = sorted({r.name for r in picked if (settings.RAW_DIR / r.name).exists()})
+        names = [r.name for r in picked]
+        repeats = sorted({n for n in names if names.count(n) > 1})
+        ok = [r for r in picked if r.name not in clash and r.name not in repeats]
+        if clash:
+            st.warning(f"Already in the library, so it can't be restored: {', '.join(clash)}. "
+                       "Remove the current version first.")
+        if repeats:
+            st.warning(f"Picked more than once (removed at different times): {', '.join(repeats)}. "
+                       "Choose one version.")
+        if ok and busy is None:
+            background_notice(library_plan(restore=[r.pdf for r in ok])["total"], WHILE_INDEXING)
+        if st.button(f"Restore {plural(len(ok))} and rebuild the index" if ok else "Restore and rebuild the index",
+                     disabled=busy is not None or not ok):
+            plan = library_plan(restore=[r.pdf for r in ok])
+            library.restore(ok)
+            jobs.start("ingest", f"Restoring {', '.join(r.name for r in ok)} and rebuilding the index",
+                       [jobs.python("src/ingest.py")], outputs={"plan": plan}, estimate=plan["total"])
+            next_round("restore")
+            st.rerun()
 
 # ---------- add documents ----------
 st.subheader("Add documents")
@@ -63,8 +134,6 @@ if replacing:
     replace_ok = st.checkbox(
         f"Replace the existing {', '.join(n for n, _ in replacing)} with the uploaded version",
         help="The old file is overwritten and the new one is read again from scratch.")
-
-WHILE_INDEXING = "The Ask page is unavailable until it finishes, including while it's paused."
 
 if files and (new or replacing):
     count = len(new) + (len(replacing) if replace_ok else 0)

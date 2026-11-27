@@ -13,6 +13,10 @@ data/processed/*
 !data/processed/.gitkeep
 !data/processed/fda-food-code-2026.json
 !data/processed/fda-food-code-2026.md
+data/removed/
 eval/uploads/
 eval/runs-*/
 .jobs/
+
+# Private notes and documents kept beside the docs but never committed.
+docs/private/

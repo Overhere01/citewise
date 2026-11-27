@@ -68,16 +68,20 @@ def ingest_plan(docs: list[tuple[str, int, bool]]) -> dict:
             "total": STARTUP_SECONDS + sum(p["seconds"] for p in pdfs) + embed}
 
 
-def library_plan(new: dict[str, bytes] | None = None) -> dict:
-    """The plan for rebuilding the index over data/raw/, plus uploads not saved yet (name -> bytes).
+def library_plan(new: dict[str, bytes] | None = None, drop=(), restore: list[Path] = ()) -> dict:
+    """The plan for rebuilding the index over data/raw/, plus uploads not saved yet (name -> bytes),
+    minus documents about to be removed (names), plus removed PDFs about to be restored (paths).
 
     An upload replacing a file of the same name is converted again, since its cached output is dropped.
+    A restored PDF brings its cached output back with it when it has one.
     """
     new = new or {}
     docs = {p.name: (pdf_pages(p), (settings.PROCESSED_DIR / f"{p.stem}.json").exists())
-            for p in settings.RAW_DIR.glob("*.pdf")}
+            for p in settings.RAW_DIR.glob("*.pdf") if p.name not in drop}
     for name, data in new.items():
         docs[name] = (pdf_pages(data), False)
+    for pdf in restore:
+        docs[pdf.name] = (pdf_pages(pdf), (pdf.parent / f"{pdf.stem}.json").exists())
     return ingest_plan([(name, pages, cached) for name, (pages, cached) in sorted(docs.items())])
 
 
