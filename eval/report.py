@@ -225,7 +225,8 @@ def score_models(runs: list[dict]) -> list[dict]:
 def misses(run: dict) -> list[tuple[str, str]]:
     out = []
     for r in run["results"]:
-        pages = ", ".join(str(p) for p in r["source_pages"])
+        pages = ", ".join(str(p) for p in r["source_pages"]) + (f" of {r['source_document']}"
+                                                              if r.get("source_document") else "")
         if r.get("error"):
             reason = "it took too long" if "Timeout" in r["error"] else r["error"].split(":")[0]
             out.append((r["question"], f"Gave no answer ({reason})"))

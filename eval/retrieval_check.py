@@ -22,19 +22,21 @@ import settings  # noqa: E402,F401  (first)
 from llama_index.core import QueryBundle  # noqa: E402
 
 import query  # noqa: E402
-from run_eval import load_questions  # noqa: E402
+from run_eval import expected_keys, load_questions  # noqa: E402
 
 
-def pages_of(nodes) -> list[int]:
+def pages_of(nodes, with_doc: bool = False) -> list:
+    """Distinct pages in rank order: page numbers, or "<document>#p<page>" keys when with_doc."""
     out = []
     for n in nodes:
         p = int(n.node.metadata["page"])
-        if p not in out:
-            out.append(p)
+        key = f"{n.node.metadata['source']}#p{p}" if with_doc else p
+        if key not in out:
+            out.append(key)
     return out
 
 
-def rank(expected: set[int], pages: list[int]) -> int | None:
+def rank(expected: set, pages: list) -> int | None:
     """1-based rank of the first expected page, or None."""
     return next((i for i, p in enumerate(pages, 1) if p in expected), None)
 
@@ -52,16 +54,17 @@ def main() -> None:
     found = {s: 0 for s in stages}
     misses = []
     for r in rows:
-        expected = set(r["source_page"] if isinstance(r["source_page"], list) else [r["source_page"]])
+        keys = expected_keys(r)  # set when the question names its document
+        expected = keys or set(r["source_page"] if isinstance(r["source_page"], list) else [r["source_page"]])
         qb = QueryBundle(r["question"])
         v, b = vector.retrieve(qb), bm25.retrieve(qb)
         fused = retriever.retrieve(qb)
         final = expand.postprocess_nodes(rerank.postprocess_nodes(fused, qb), qb)
-        ranks = {s: rank(expected, pages_of(n)) for s, n in zip(stages, [v, b, fused, final])}
+        ranks = {s: rank(expected, pages_of(n, keys is not None)) for s, n in zip(stages, [v, b, fused, final])}
         for s in stages:
             found[s] += ranks[s] is not None
         if ranks["final"] is None:
-            misses.append((r["question"], sorted(expected), ranks, pages_of(final)))
+            misses.append((r["question"], sorted(expected), ranks, pages_of(final, keys is not None)))
 
     n = len(rows)
     print(f"{n} answerable questions; expected page found in:")

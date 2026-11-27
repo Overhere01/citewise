@@ -8,7 +8,10 @@ Usage:
 Question file (default eval/questions.jsonl), one JSON object per line:
     {"question": "...", "expected_answer": "...", "source_page": 100}
 "source_page" may be a list when several pages state the answer ([100, 636]);
-retrieving or citing any of them counts. For a question the documents cannot
+retrieving or citing any of them counts. With several documents in the library,
+add "document" (the PDF's file name in data/raw/) so a page only counts when it
+comes from that document:
+    {"question": "...", "expected_answer": "...", "source_page": 2, "document": "Guide.pdf"} For a question the documents cannot
 answer, set "expected_answer" and "source_page" to null: the assistant should
 refuse it.
 
@@ -49,6 +52,7 @@ JUDGE_CONTEXT = 16_384
 def parse_questions(text: str) -> tuple[list[dict], list[str], list[str]]:
     """Check a question file. Returns (questions, errors, warnings); errors make the file unusable."""
     rows, errors, warnings, seen = [], [], [], set()
+    missing_docs, no_doc = set(), 0
     for n, line in enumerate(text.splitlines(), start=1):
         if not line.strip():
             continue
@@ -60,7 +64,7 @@ def parse_questions(text: str) -> tuple[list[dict], list[str], list[str]]:
         if not isinstance(row, dict):
             errors.append(f"Line {n}: expected an object like {{\"question\": ...}}.")
             continue
-        q, answer, page = row.get("question"), row.get("expected_answer"), row.get("source_page")
+        q, answer, page, doc = row.get("question"), row.get("expected_answer"), row.get("source_page"), row.get("document")
         if not isinstance(q, str) or not q.strip():
             errors.append(f"Line {n}: \"question\" is missing or empty.")
             continue
@@ -72,6 +76,18 @@ def parse_questions(text: str) -> tuple[list[dict], list[str], list[str]]:
         if answer is not None and not isinstance(answer, str):
             errors.append(f"Line {n}: \"expected_answer\" must be text or null.")
             continue
+        if doc is not None and (not isinstance(doc, str) or not doc.strip()):
+            errors.append(f"Line {n}: \"document\" must be a PDF file name, such as \"Guide.pdf\", or left out.")
+            continue
+        if doc:  # match the name the app gives an upload, so "A — B.pdf" finds "A _ B.pdf"
+            doc = row["document"] = (doc.strip() if (settings.RAW_DIR / doc.strip()).exists()
+                                     else settings.library_name(doc.strip()))
+        if doc and page is None:
+            warnings.append(f"Line {n}: has a document but no source_page; the document is ignored.")
+        elif doc and not (settings.RAW_DIR / doc).exists():
+            missing_docs.add(doc)
+        if page is not None and not doc:
+            no_doc += 1
         if page is None and answer:
             warnings.append(f"Line {n}: has an expected answer but no source_page, so it counts as a question "
                             "the documents can't answer.")
@@ -83,6 +99,13 @@ def parse_questions(text: str) -> tuple[list[dict], list[str], list[str]]:
         rows.append(row)
     if not rows and not errors:
         errors.append("The file has no questions.")
+    for doc in sorted(missing_docs):
+        warnings.append(f"\"{doc}\" isn't in the library (data/raw/), so its questions can't find their pages. "
+                        "Add it on the Documents page first, or check the spelling.")
+    if no_doc and len(list(settings.RAW_DIR.glob("*.pdf"))) > 1:
+        warnings.append(f"{no_doc} answerable question{'s have' if no_doc != 1 else ' has'} no \"document\": "
+                        "with several documents in the library, the same page number in any of them counts. "
+                        "Add \"document\" for exact page checks.")
     return rows, errors, warnings
 
 
@@ -105,6 +128,25 @@ def accepted_pages(q: dict) -> list[int]:
     """`source_page` may be one page or a list of pages that each state the answer."""
     page = q.get("source_page")
     return [] if page is None else [int(p) for p in (page if isinstance(page, list) else [page])]
+
+
+def expected_keys(q: dict) -> set[str] | None:
+    """"<document>#p<page>" for each accepted page when the question names its document, else None."""
+    doc = q.get("document")
+    return {f"{doc}#p{p}" for p in accepted_pages(q)} if doc and accepted_pages(q) else None
+
+
+def page_checks(q: dict, retrieved: list[int], keys: list[str], cited: set[int]) -> dict:
+    """Retrieval hit, recall and citation hit. With a document named, a page counts only when retrieved
+    from that document; answers cite page numbers only, so a cited page counts when it is an expected
+    page that was retrieved from the expected document."""
+    pages, want = accepted_pages(q), expected_keys(q)
+    if want is None:
+        return {"retrieval_hit": bool(set(pages) & set(retrieved)), "recall_at_k": recall_at_k(pages, retrieved),
+                "citation_hit": bool(set(pages) & cited)}
+    found = want & set(keys)
+    return {"retrieval_hit": bool(found), "recall_at_k": round(len(found) / len(want), 3),
+            "citation_hit": any(f"{q['document']}#p{p}" in found for p in cited)}
 
 
 def is_refusal(answer: str) -> bool:
@@ -144,21 +186,21 @@ def answer_all(questions: list[dict], model: str) -> list[dict]:
         pages = accepted_pages(q)
         retrieved = [s.page for s in sources]
         cited = cited_pages(text)
+        keys = [f"{s.source}#p{s.page}" for s in sources]
         results.append({
             "question": q["question"],
             "expected_answer": q.get("expected_answer"),
             "source_pages": pages,
+            "source_document": q.get("document") if pages else None,
             "answerable": bool(pages),
             "error": error,
             "answer": text,
             "seconds": round(seconds, 1),
             "first_token_seconds": None if first_token is None else round(first_token, 1),
             "retrieved_pages": retrieved,
-            "retrieved_keys": [f"{s.source}#p{s.page}" for s in sources],  # lets eval/rejudge.py rebuild contexts
+            "retrieved_keys": keys,  # lets eval/rejudge.py rebuild contexts
             "cited_pages": sorted(cited),
-            "retrieval_hit": bool(set(pages) & set(retrieved)),
-            "recall_at_k": recall_at_k(pages, retrieved),
-            "citation_hit": bool(set(pages) & cited),
+            **page_checks(q, retrieved, keys, cited),
             "citations_valid": citations_valid(cited, retrieved),
             "refused": is_refusal(text),
             "contexts": [s.text for s in sources],
@@ -310,7 +352,8 @@ def secs(v) -> str:
 
 
 def pages(r: dict, key: str = "source_pages") -> str:
-    return ", ".join(str(p) for p in r[key])
+    text = ", ".join(str(p) for p in r[key])
+    return f"{text} of {r['source_document']}" if key == "source_pages" and r.get("source_document") else text
 
 
 def judge_context(meta: dict) -> int:

@@ -37,8 +37,8 @@ A: Poultry must be cooked to 74°C (165°F) or above for less than 1 second
   models that support it, such as `qwen3`.
 - **Desktop launcher.** Double-click `Citewise.command` to start Ollama,
   start the app and open it in your browser.
-- **Add documents in the app.** Upload PDFs on the Documents page; the index
-  is rebuilt in the background.
+- **Manage documents in the app.** Upload, remove or restore PDFs on the
+  Documents page; the index is rebuilt in the background.
 - **Evaluation.** Score any models on a question set with RAGAS, from the app's
   Evaluation page or the command line, and get a PDF report that recommends one.
 
@@ -115,8 +115,11 @@ The app has three pages, listed in the sidebar:
 
 - **Ask:** the chat. Pick the answer model in the sidebar.
 - **Documents:** see which PDFs are searchable, upload new ones (or a new
-  version of an existing one), and rebuild the index. The Ask page is
-  unavailable until rebuilding finishes.
+  version of an existing one), remove the ones you no longer want, and rebuild
+  the index. Removed PDFs and their parsed copies move to `data/removed/`, not
+  the Trash, so they can be restored from the same page; delete that folder in
+  Finder to free the space for good. The Ask page is unavailable until
+  rebuilding finishes.
 - **Evaluation:** choose the built-in question set or upload your own, check
   it, pick the models to test, and start the run (about 3 hours per model for
   50 questions with the gemma3:27b grader). Download the PDF report when it
@@ -142,7 +145,7 @@ check a job from Terminal, run `uv run python src/jobs.py`.
 
 Only one background job runs at a time. Uploaded documents and question sets
 stay on your Mac: git ignores everything in `data/raw/` except the Food Code
-sample, and `eval/uploads/`.
+sample, `data/removed/` and `eval/uploads/`.
 
 **Adding documents from Terminal:** put PDFs in `data/raw/` and run
 `uv run python src/ingest.py` again. Add `--reparse` if you replace a PDF with a
@@ -173,6 +176,12 @@ Write questions in `eval/questions.jsonl`, one JSON object per line:
 
 `source_page` can be a list when several pages state the answer. Set both
 fields to `null` for questions the documents can't answer.
+
+With several documents in the library, add `"document": "<file name>.pdf"`
+so a page only counts when it comes from that document. Without it, page 2
+of any document matches `"source_page": 2`. Answers cite page numbers only,
+so a cited page counts when it is an expected page that was retrieved from
+that document.
 
 ```bash
 uv run python eval/run_eval.py                       # default model
@@ -252,7 +261,8 @@ answers with page references cited pages it never read.
 ├── app.py                  # Streamlit app: page navigation
 ├── ui/
 │   ├── chat.py             # Ask page
-│   ├── documents.py        # Documents page: upload PDFs, rebuild the index
+│   ├── documents.py        # Documents page: upload, remove, restore PDFs; rebuild the index
+│   ├── library.py          # move documents to and from data/removed/
 │   ├── evaluation.py       # Evaluation page: question sets, runs, reports
 │   ├── estimates.py        # time estimates and progress for background jobs
 │   └── common.py           # shared helpers (model list, job status panel)
@@ -267,6 +277,7 @@ answers with page references cited pages it never read.
 ├── eval/report.py          # PDF report with charts and conclusions
 ├── data/raw/               # source PDFs (public documents only)
 ├── data/processed/         # Docling output (JSON + Markdown)
+├── data/removed/           # documents removed in the app (not committed)
 └── docs/setup-plan.md      # original setup plan and tool costs
 ```
 

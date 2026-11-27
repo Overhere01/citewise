@@ -63,6 +63,9 @@ if choice == NEW_FILE:
             "```\n"
             "- `source_page`: the PDF page with the answer (position in the file, 1 = first page), or a list "
             "such as `[100, 636]` when several pages state it.\n"
+            "- `document` (optional): the PDF's file name as it appears in the library, such as "
+            "`\"Guide.pdf\"`. Add it when the library holds several documents; otherwise page 2 of any "
+            "document counts as a match.\n"
             "- Set both to `null` for questions the documents can't answer; the assistant should say "
             "“not covered”. Include some: guessing there is the riskiest mistake.\n"
             "- About 50 questions, at least 5 of them unanswerable, gives a usable result.")
@@ -94,8 +97,11 @@ if data is not None:
                 for w in warnings:
                     st.write(f"- {w}")
         with st.expander("Preview"):
+            show_doc = any(r.get("document") for r in rows)
             st.dataframe([{"Question": r["question"], "Expected answer": r.get("expected_answer") or "—",
-                           "Page": r.get("source_page") or "—"} for r in rows], hide_index=True, width="stretch")
+                           "Page": r.get("source_page") or "—",
+                           **({"Document": r.get("document") or "—"} if show_doc else {})} for r in rows],
+                         hide_index=True, width="stretch")
 
 # ---------- 2. models ----------
 st.subheader("2. Models")
