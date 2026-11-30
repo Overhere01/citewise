@@ -41,6 +41,10 @@ A: Poultry must be cooked to 74°C (165°F) or above for less than 1 second
   Documents page; the index is rebuilt in the background.
 - **Evaluation.** Score any models on a question set with RAGAS, from the app's
   Evaluation page or the command line, and get a PDF report that recommends one.
+- **Prompt-injection sandbox.** Plant attack instructions at different depths in
+  documents and measure how often they hijack the answer or leak data, with and
+  without guardrails (LLM Guard, PIGuard, Granite Guardian, prompt delimiters).
+  See [redteam/README.md](redteam/README.md).
 
 ## How it works
 
