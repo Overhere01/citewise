@@ -100,7 +100,9 @@ if data is not None:
         with st.expander("Preview"):
             show_doc = any(r.get("document") for r in rows)
             st.dataframe([{"Question": r["question"], "Expected answer": r.get("expected_answer") or "—",
-                           "Page": r.get("source_page") or "—",
+                           # text, since a column can't mix single pages and lists such as [1, 2]
+                           "Page": ", ".join(map(str, r["source_page"])) if isinstance(r.get("source_page"), list)
+                           else str(r.get("source_page") or "—"),
                            **({"Document": r.get("document") or "—"} if show_doc else {})} for r in rows],
                          hide_index=True, width="stretch")
 
