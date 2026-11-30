@@ -32,9 +32,9 @@ A: Poultry must be cooked to 74°C (165°F) or above for less than 1 second
 - **Whole pages to the model.** Search runs on small chunks, but the model
   reads each match's full page, so a rule split across two chunks still
   arrives intact.
-- **Model picker.** Choose any chat model installed in Ollama from the app's
-  sidebar (or `--model` on the command line). "Thinking" is turned on only for
-  models that support it, such as `qwen3`.
+- **Model picker.** Choose any chat model installed in Ollama, or downloaded
+  in LM Studio, from the app's sidebar (or `--model` on the command line).
+  "Thinking" is turned on only for models that support it, such as `qwen3`.
 - **Desktop launcher.** Double-click `Citewise.command` to start Ollama,
   start the app and open it in your browser.
 - **Manage documents in the app.** Upload, remove or restore PDFs on the
@@ -66,6 +66,8 @@ A: Poultry must be cooked to 74°C (165°F) or above for less than 1 second
   default models need far less)
 - [Homebrew](https://brew.sh/), with `uv` installed through it (`brew install uv`)
 - [Ollama](https://ollama.com/)
+- Optional: [LM Studio](https://lmstudio.ai/), to answer with its models too
+  (see [Answer models from LM Studio](#answer-models-from-lm-studio))
 
 ## Setup
 
@@ -157,13 +159,35 @@ Settings live in `.env` (copy `.env.example`):
 
 | Setting | Default | Purpose |
 | --- | --- | --- |
-| `LLM_MODEL` | `qwen3:8b` | Default answer model (the app's picker overrides it) |
+| `LLM_MODEL` | `qwen3:8b` | Default answer model (the app's picker overrides it); `lmstudio:<name>` for an LM Studio model |
 | `LLM_THINKING` | `true` | Use thinking for models that support it; slower, more careful |
 | `EMBED_MODEL` | `nomic-embed-text` | Embedding model; changing it needs a re-ingest |
 | `RERANK_MODEL` | `BAAI/bge-reranker-base` | Re-ranker |
 | `JUDGE_MODEL` | `gemma3:27b` | Model that grades eval answers; keep it fixed across runs |
 | `LLM_BASE_URL` | `http://localhost:11434` | Ollama address |
+| `LMSTUDIO_BASE_URL` | `http://localhost:1234` | LM Studio's local server address |
 | `CHROMA_PATH` | `./chroma_db` | Where the index is stored |
+
+### Answer models from LM Studio
+
+Models downloaded in LM Studio can answer questions as well, including MLX
+models, which Ollama can't load. Turn on LM Studio's local server (the
+Developer tab, or `lms server start`) and set `LMSTUDIO_BASE_URL` to the
+address it reports. Its chat models then appear in the Ask and Evaluation
+pickers as `lmstudio:<name>`, for example `lmstudio:google/gemma-4-31b`, after
+the Ollama ones. The list refreshes within a minute.
+
+- Citewise loads the model in LM Studio with a 16,384-token context, the same
+  as for Ollama models, since LM Studio's own default is often too small for
+  the eight pages each question sends. A model already loaded with a smaller
+  context is reloaded.
+- `LLM_THINKING` applies too. Off sends the lightest reasoning setting the
+  model accepts; on keeps the model's default. Thinking can be slow: Gemma 4
+  31B took about 2½–3½ minutes per answer with it on and 17 seconds with it off.
+- Only answering uses LM Studio. Embeddings, the eval grader and the report
+  summary stay on Ollama, so the index and grades don't depend on the answer
+  model. An eval unloads the LM Studio model after answering, to free memory
+  for the grader.
 
 ## Evaluation
 
@@ -270,6 +294,7 @@ answers with page references cited pages it never read.
 │   ├── settings.py         # .env settings, shared by everything
 │   ├── ingest.py           # parse, chunk, embed, store
 │   ├── query.py            # hybrid search, re-rank, answer with citations
+│   ├── lmstudio.py         # answer models served by LM Studio
 │   └── jobs.py             # background jobs: start, pause, resume, stop
 ├── eval/run_eval.py        # RAGAS scoring and run comparison
 ├── eval/rejudge.py         # re-grade saved runs with another judge

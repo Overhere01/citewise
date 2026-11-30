@@ -7,6 +7,7 @@ import ollama
 import streamlit as st
 
 import jobs
+import lmstudio
 import query
 import settings
 
@@ -15,7 +16,8 @@ NOISE = re.compile(r"W11\d\d|Redirects|Could not reach the Hub|warnings\.warn|De
 
 @st.cache_data(ttl=60)
 def installed_chat_models() -> list[str]:
-    """Ollama models that can answer questions (embedding-only models and judge copies left out)."""
+    """Models that can answer questions: Ollama's (embedding-only models and judge copies left out),
+    then LM Studio's, prefixed "lmstudio:", when its server is running."""
     client = ollama.Client(host=settings.LLM_BASE_URL)
     try:
         names = [m.model for m in client.list().models]
@@ -30,7 +32,10 @@ def installed_chat_models() -> list[str]:
                 chat.append(name)
         except Exception:
             pass
-    return sorted(set(chat) | {settings.LLM_MODEL})
+    studio = lmstudio.chat_models()
+    # The configured model stays selectable even while Ollama or LM Studio is off.
+    (studio if lmstudio.is_lmstudio(settings.LLM_MODEL) else chat).append(settings.LLM_MODEL)
+    return sorted(set(chat)) + sorted(set(studio))
 
 
 @st.cache_resource

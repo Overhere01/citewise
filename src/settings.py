@@ -14,7 +14,8 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(PROJECT_ROOT / ".env")
 
 LLM_BASE_URL = os.getenv("LLM_BASE_URL", "http://localhost:11434")
-LLM_MODEL = os.getenv("LLM_MODEL", "qwen3:8b")
+LLM_MODEL = os.getenv("LLM_MODEL", "qwen3:8b")  # an Ollama model, or "lmstudio:<name>" for LM Studio
+LMSTUDIO_BASE_URL = os.getenv("LMSTUDIO_BASE_URL", "http://localhost:1234")  # LM Studio's local server
 JUDGE_MODEL = os.getenv("JUDGE_MODEL", "qwen3:8b")  # scores eval answers; keep fixed across runs
 LLM_THINKING = os.getenv("LLM_THINKING", "true").lower() in ("1", "true", "yes")
 EMBED_MODEL = os.getenv("EMBED_MODEL", "nomic-embed-text")

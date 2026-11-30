@@ -16,8 +16,10 @@ from dataclasses import dataclass
 
 import settings  # first: puts Hugging Face in offline mode before anything imports it
 
+import lmstudio
 import ollama
 from llama_index.core import PromptTemplate, QueryBundle, VectorStoreIndex
+from llama_index.core.llms import MockLLM
 from llama_index.core.postprocessor import SentenceTransformerRerank
 from llama_index.core.query_engine import RetrieverQueryEngine
 from llama_index.core.retrievers import QueryFusionRetriever
@@ -25,9 +27,11 @@ from llama_index.core.postprocessor.types import BaseNodePostprocessor
 from llama_index.core.schema import NodeWithScore, TextNode
 from llama_index.core.vector_stores.utils import metadata_dict_to_node
 from llama_index.llms.ollama import Ollama
+from llama_index.llms.openai_like import OpenAILike
 from llama_index.retrievers.bm25 import BM25Retriever
 from llama_index.vector_stores.chroma import ChromaVectorStore
 
+CONTEXT = 16384  # tokens; fits TOP_K full pages plus thinking
 TOP_K = 8  # distinct pages the LLM reads (8 found the answer page for 35/40 eval questions, 5 for 27-29)
 CANDIDATES = 20  # excerpts each retriever proposes before fusion
 NO_ANSWER = "The documents provided don't cover this."
@@ -111,7 +115,10 @@ class PageExpander(BaseNodePostprocessor):
 @functools.cache
 def supports_thinking(model: str) -> bool:
     """Whether Ollama reports a thinking capability for this model (qwen3 and
-    deepseek-r1 do; qwen2.5 does not, and rejects a thinking request)."""
+    deepseek-r1 do; qwen2.5 does not, and rejects a thinking request), or LM
+    Studio reports a reasoning setting for it."""
+    if lmstudio.is_lmstudio(model):
+        return lmstudio.supports_thinking(model)
     return "thinking" in (ollama.Client(host=settings.LLM_BASE_URL).show(model).capabilities or [])
 
 
@@ -119,12 +126,26 @@ def uses_thinking(model: str) -> bool:
     return settings.LLM_THINKING and supports_thinking(model)
 
 
-def _llm(model: str) -> Ollama:
+def _llm(model: str) -> Ollama | OpenAILike:
+    if lmstudio.is_lmstudio(model):
+        # LM Studio sets the context when loading the model, not per request: see _ready().
+        effort = lmstudio.reasoning_effort(model, uses_thinking(model))
+        return OpenAILike(
+            model=lmstudio.key(model),
+            api_base=lmstudio.api_base(),
+            api_key="lm-studio",  # LM Studio ignores it, but the client requires one
+            is_chat_model=True,
+            temperature=0.1,
+            context_window=CONTEXT,
+            timeout=600,
+            max_retries=0,  # a retry would answer the whole question again
+            additional_kwargs={"reasoning_effort": effort} if effort else {},
+        )
     return Ollama(
         model=model,
         base_url=settings.LLM_BASE_URL,
         temperature=0.1,
-        context_window=16384,  # sent to Ollama as num_ctx; fits TOP_K full pages plus thinking
+        context_window=CONTEXT,  # sent to Ollama as num_ctx
         request_timeout=600,
         # Thinking makes qwen3 read conditional rule lists carefully (e.g. which
         # temperature applies to poultry vs. other meats) at the cost of speed.
@@ -150,7 +171,7 @@ def _retrieval():
     bm25 = BM25Retriever.from_defaults(nodes=_stored_nodes(collection), similarity_top_k=CANDIDATES)
     retriever = QueryFusionRetriever(
         [vector, bm25],
-        llm=_llm(settings.LLM_MODEL),  # required by the class, unused with num_queries=1
+        llm=MockLLM(),  # required by the class, never called with num_queries=1
         mode="reciprocal_rerank",
         num_queries=1,  # no LLM query rewriting; just fuse the two rankings
         similarity_top_k=CANDIDATES,
@@ -202,23 +223,35 @@ def _sources(response) -> list[Source]:
     ]
 
 
+def _ready(model: str) -> None:
+    """An LM Studio model unloaded since the last question (in LM Studio, or by its idle timer) would
+    come back with LM Studio's default context, so load it again with ours first."""
+    if lmstudio.is_lmstudio(model):
+        lmstudio.ensure_loaded(model, CONTEXT)
+
+
 def ask(question: str, model: str | None = None) -> Answer:
-    """Answer a question. `model` overrides LLM_MODEL from .env (any Ollama model)."""
-    response = _query_engine(model or settings.LLM_MODEL).query(question)
+    """Answer a question. `model` overrides LLM_MODEL from .env (an Ollama model, or
+    "lmstudio:<name>" for one in LM Studio)."""
+    model = model or settings.LLM_MODEL
+    _ready(model)
+    response = _query_engine(model).query(question)
     return Answer(text=str(response).strip(), sources=_sources(response))
 
 
 def stream(question: str, model: str | None = None) -> StreamingAnswer:
     """Like ask(), but the answer arrives piece by piece. The search runs before this returns, so
     `sources` is ready at once; a thinking model's reasoning happens before the first piece."""
-    response = _query_engine(model or settings.LLM_MODEL, streaming=True).query(question)
+    model = model or settings.LLM_MODEL
+    _ready(model)
+    response = _query_engine(model, streaming=True).query(question)
     return StreamingAnswer(tokens=(t for t in response.response_gen if t), sources=_sources(response))
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("question", nargs="+", help="the question to ask")
-    parser.add_argument("--model", help=f"Ollama model to answer with (default: {settings.LLM_MODEL})")
+    parser.add_argument("--model", help=f"model to answer with, Ollama or lmstudio:<name> (default: {settings.LLM_MODEL})")
     args = parser.parse_args()
 
     try:

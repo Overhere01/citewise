@@ -2340,6 +2340,19 @@ wheels = [
 ]
 
 [[package]]
+name = "llama-index-llms-openai-like"
+version = "0.9.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "llama-index-core" },
+    { name = "llama-index-llms-openai" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/c4/fa/b2aa93945578d2e773699a3eeb2d4e5baa1f644778b005a6be404ae0a2f6/llama_index_llms_openai_like-0.9.0.tar.gz", hash = "sha256:ea0437f81da9f242e054aa2e3529f585dc06b44446139d6f4f790f6c1d7a2d47", size = 5378, upload-time = "2026-11-14T02:18:35.628Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/29/5b/98298de4291e6d6b27d55240d0ec944bfcbd9440c882b8afa4e1d45e05ef/llama_index_llms_openai_like-0.9.0-py3-none-any.whl", hash = "sha256:4e86a1d842cfc569948ee2b083d1c4b7d2fe325c9112ec681987b269c1dc4841", size = 6604, upload-time = "2026-11-14T02:18:34.674Z" },
+]
+
+[[package]]
 name = "llama-index-retrievers-bm25"
 version = "0.9.0"
 source = { registry = "https://pypi.org/simple" }
@@ -5314,6 +5327,7 @@ dependencies = [
     { name = "llama-index" },
     { name = "llama-index-embeddings-ollama" },
     { name = "llama-index-llms-ollama" },
+    { name = "llama-index-llms-openai-like" },
     { name = "llama-index-retrievers-bm25" },
     { name = "llama-index-vector-stores-chroma" },
     { name = "matplotlib" },
@@ -5332,6 +5346,7 @@ requires-dist = [
     { name = "llama-index", specifier = ">=0.14.26" },
     { name = "llama-index-embeddings-ollama", specifier = ">=0.11.0" },
     { name = "llama-index-llms-ollama", specifier = ">=0.12.0" },
+    { name = "llama-index-llms-openai-like", specifier = ">=0.9.0" },
     { name = "llama-index-retrievers-bm25", specifier = ">=0.9.0" },
     { name = "llama-index-vector-stores-chroma", specifier = ">=0.7.0" },
     { name = "matplotlib", specifier = ">=3.11.2" },

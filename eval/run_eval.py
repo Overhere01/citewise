@@ -37,12 +37,15 @@ sys.path.insert(0, str(EVAL_DIR.parent / "src"))
 
 import settings  # noqa: E402
 import jobs  # noqa: E402
+import lmstudio  # noqa: E402
 from jobs import checkpoint  # noqa: E402
 from query import NO_ANSWER, TOP_K, stream, uses_thinking  # noqa: E402
 
 RUNS_DIR = EVAL_DIR / "runs"
 RESULTS_FILE = EVAL_DIR / "results.md"
-CITATION = re.compile(r"\[p\.[^\]]*\]")  # [p. 42], [p. 42, 57], [p. 42, p. 57]
+# [p. 42], [p. 42, 57], [p. 42, p. 57], and with file names: [Guide.pdf, p. 2; Other.pdf, p. 1]
+CITATION = re.compile(r"\[[^\]]*\bp\.\s*\d[^\]]*\]")
+CITED_PAGES = re.compile(r"\bp\.\s*(\d+(?:\s*,\s*\d+)*)")  # the numbers after each "p.", not those in names
 # The judge reads 8 full pages plus RAGAS instructions (often 4,000+ tokens) and
 # then writes a claim-by-claim verdict. Ollama's default 4,096-token context
 # truncates that, so the judge runs as a local copy with a larger context.
@@ -121,7 +124,8 @@ def load_questions(path: Path, limit: int | None) -> list[dict]:
 
 
 def cited_pages(answer: str) -> set[int]:
-    return {int(p) for cite in CITATION.findall(answer) for p in re.findall(r"\d+", cite)}
+    return {int(n) for cite in CITATION.findall(answer) for nums in CITED_PAGES.findall(cite)
+            for n in re.findall(r"\d+", nums)}
 
 
 def accepted_pages(q: dict) -> list[int]:
@@ -443,6 +447,8 @@ def main() -> None:
 
     t = work_time()
     results = answer_all(questions, args.model)
+    if lmstudio.is_lmstudio(args.model):
+        lmstudio.unload(args.model)  # free its memory for the grader, which runs in Ollama
     print(f"Judging with {settings.JUDGE_MODEL}")
     t, meta["answering_seconds"] = work_time(), round(work_time() - t)
     asyncio.run(judge_all(results))

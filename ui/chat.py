@@ -6,6 +6,7 @@ import itertools
 import streamlit as st
 
 import jobs
+import lmstudio
 import settings
 from common import installed_chat_models, refresh_index_if_changed
 from query import IndexMissingError, stream, uses_thinking
@@ -34,7 +35,8 @@ with st.sidebar:
         "Answer model",
         choices,
         index=choices.index(settings.LLM_MODEL) if settings.LLM_MODEL in choices else 0,
-        help="Any chat model installed in Ollama. The first question after a switch loads the model.",
+        help="Chat models in Ollama, then LM Studio's (lmstudio:…, listed while LM Studio's server is on). "
+             "The first question after a switch loads the model.",
     )
     st.caption("Thinking: on" if uses_thinking(model) else "Thinking: off (not supported or disabled)")
     st.write(f"Embeddings: `{settings.EMBED_MODEL}`")
@@ -76,7 +78,9 @@ if question := st.chat_input("Ask a question about your SOPs", disabled=reindexi
             st.error(f"{e}\n\nAdd documents and build the index on the Documents page.")
             st.stop()
         except Exception as e:  # most often Ollama not running
-            st.error(f"Couldn't get an answer: {e}\n\nIs Ollama running at {settings.LLM_BASE_URL}?")
+            server = (f"LM Studio's server running at {settings.LMSTUDIO_BASE_URL}" if lmstudio.is_lmstudio(model)
+                      else f"Ollama running at {settings.LLM_BASE_URL}")
+            st.error(f"Couldn't get an answer: {e}\n\nIs {server}?")
             st.stop()
 
         sources = [vars(s) for s in result.sources]

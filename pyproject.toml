@@ -10,6 +10,7 @@ dependencies = [
     "llama-index>=0.14.26",
     "llama-index-embeddings-ollama>=0.11.0",
     "llama-index-llms-ollama>=0.12.0",
+    "llama-index-llms-openai-like>=0.9.0",
     "llama-index-retrievers-bm25>=0.9.0",
     "llama-index-vector-stores-chroma>=0.7.0",
     "matplotlib>=3.11.2",
