@@ -177,6 +177,9 @@ uv run python mcp_server/smoke_test.py "<a question your PDFs answer>" "<a quest
 - An answer takes about 4 s (p90 7 s) with qwen3:8b and thinking off on an M-series Mac, and
   10–17 s with thinking on. The server warms the engine up at start so the first question doesn't
   also pay the load time.
-- Excerpts mode hasn't been evaluated end to end: the eval pipeline answers with a local model, so
-  only the cutoff was measured, not how well the client's model answers or refuses from the pages.
+- Excerpts mode was evaluated with qwen3:8b standing in for the client
+  (`eval/run_eval.py --mode excerpts`), not with a cloud client such as Claude. On the SOP set it
+  cited the expected page for all 25 answerable questions, refused all 7 uncovered ones (4 by the
+  score cutoff, 3 by the client, including both near misses) and refused no answerable one, at a
+  median of 2.0 s. Checked by hand, 1 of 25 answers was wrong (a misread table).
 - Server logs go to Claude Desktop's MCP log: `~/Library/Logs/Claude/mcp-server-citewise.log`.
