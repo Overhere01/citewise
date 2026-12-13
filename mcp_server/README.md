@@ -24,13 +24,20 @@ With Claude Desktop that is Anthropic's cloud.
      "mcpServers": {
        "citewise": {
          "command": "/opt/homebrew/bin/uv",
-         "args": ["--directory", "/path/to/citewise", "run", "python", "mcp_server/server.py"]
+         "args": ["--directory", "/path/to/citewise", "run", "python", "mcp_server/server.py"],
+         "env": {"LLM_THINKING": "false"}
        }
      }
    }
    ```
 
    Use the full path to `uv` (`which uv`): Claude Desktop doesn't read your shell's `PATH`.
+
+   `LLM_THINKING=false` turns the local model's thinking off for this server only; it overrides
+   `.env`, so the citewise app keeps its own setting. On the SOP eval set (32 questions) with
+   qwen3:8b, thinking off cut the median answer from 10.4 s to 4.0 s with no loss in citation
+   accuracy (96% against 92%), refusals (100% both) or faithfulness (0.85 against 0.84).
+   Drop the `env` line to keep thinking on.
 3. Restart Claude Desktop. "citewise" appears in the tools menu.
 
 ## Tools
@@ -124,6 +131,7 @@ uv run python mcp_server/smoke_test.py "<a question your PDFs answer>" "<a quest
 
 ## Known limits
 
-- With a thinking model an answer takes 20–30 s on an M-series Mac. The server warms the engine up
-  at start so the first question doesn't also pay the load time.
+- An answer takes about 4 s (p90 7 s) with qwen3:8b and thinking off on an M-series Mac, and
+  10–17 s with thinking on. The server warms the engine up at start so the first question doesn't
+  also pay the load time.
 - Server logs go to Claude Desktop's MCP log: `~/Library/Logs/Claude/mcp-server-citewise.log`.
