@@ -217,7 +217,7 @@ def retrieve_nodes(question: str):
     return _query_engine(settings.LLM_MODEL).retrieve(QueryBundle(question))
 
 
-def _sources(response) -> list[Source]:
+def _sources(nodes) -> list[Source]:
     return [
         Source(
             source=n.node.metadata.get("source", "?"),
@@ -225,8 +225,19 @@ def _sources(response) -> list[Source]:
             score=n.score or 0.0,
             text=n.node.get_content(),
         )
-        for n in response.source_nodes
+        for n in nodes
     ]
+
+
+def search(question: str) -> list[Source]:
+    """The pages the LLM would read for this question, best first, without running a model.
+    Each score is the re-ranker's (0-1) for the page's best-matching excerpt."""
+    retriever, postprocessors = _retrieval()
+    bundle = QueryBundle(question)
+    nodes = retriever.retrieve(bundle)
+    for p in postprocessors:
+        nodes = p.postprocess_nodes(nodes, query_bundle=bundle)
+    return _sources(nodes)
 
 
 def _ready(model: str) -> None:
@@ -242,7 +253,7 @@ def ask(question: str, model: str | None = None) -> Answer:
     model = model or settings.LLM_MODEL
     _ready(model)
     response = _query_engine(model).query(question)
-    return Answer(text=str(response).strip(), sources=_sources(response))
+    return Answer(text=str(response).strip(), sources=_sources(response.source_nodes))
 
 
 def stream(question: str, model: str | None = None) -> StreamingAnswer:
@@ -251,7 +262,8 @@ def stream(question: str, model: str | None = None) -> StreamingAnswer:
     model = model or settings.LLM_MODEL
     _ready(model)
     response = _query_engine(model, streaming=True).query(question)
-    return StreamingAnswer(tokens=(t for t in response.response_gen if t), sources=_sources(response))
+    tokens = (t for t in response.response_gen if t)
+    return StreamingAnswer(tokens=tokens, sources=_sources(response.source_nodes))
 
 
 def main() -> None:
