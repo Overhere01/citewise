@@ -5,19 +5,23 @@ regulations) and get answers that cite the page they came from. Everything
 runs locally on a Mac with free, open-source software: no documents or
 questions leave the machine, and it works offline once set up.
 
+It also runs as an [MCP server](#mcp-server), so Claude Desktop, Claude Code or
+any MCP client can ask the same documents and get the same cited answers.
+
 The test corpus is the public [FDA Food Code 2026](https://www.fda.gov/food/retail-food-protection/fda-food-code)
 (727 pages with text).
 
 ```
 Q: What temperature does poultry need to be cooked to?
 A: Poultry must be cooked to 74°C (165°F) or above for less than 1 second
-   (instantaneous) [p. 91].
+   (instantaneous) [fda-food-code-2026.pdf, p. 91].
 ```
 
 ## Features
 
-- **Page citations.** Every answer cites the PDF pages it used, like `[p. 91]`,
-  and the chat shows the excerpts behind each answer.
+- **Page citations.** Every answer cites the file and PDF page it used, like
+  `[fda-food-code-2026.pdf, p. 91]`, and the chat shows the excerpts behind
+  each answer.
 - **Refuses instead of guessing.** If the documents don't cover a question, it
   replies "The documents provided don't cover this."
 - **Hybrid search.** Meaning-based vector search finds paraphrases; keyword
@@ -41,6 +45,8 @@ A: Poultry must be cooked to 74°C (165°F) or above for less than 1 second
   Documents page; the index is rebuilt in the background.
 - **Evaluation.** Score any models on a question set with RAGAS, from the app's
   Evaluation page or the command line, and get a PDF report that recommends one.
+- **MCP server.** Ask your documents from Claude Desktop or another MCP client,
+  with the same citations and refusals. See [MCP server](#mcp-server).
 
 ## How it works
 
@@ -203,15 +209,18 @@ fields to `null` for questions the documents can't answer.
 
 With several documents in the library, add `"document": "<file name>.pdf"`
 so a page only counts when it comes from that document. Without it, page 2
-of any document matches `"source_page": 2`. Answers cite page numbers only,
-so a cited page counts when it is an expected page that was retrieved from
-that document.
+of any document matches `"source_page": 2`. A cited page counts when it is an
+expected page that was retrieved from that document.
 
 ```bash
 uv run python eval/run_eval.py                       # default model
 uv run python eval/run_eval.py --model qwen2.5:32b   # compare another model
 uv run python eval/run_eval.py --limit 5             # quick check
+uv run python eval/run_eval.py --mode excerpts       # the MCP server's excerpts-only mode
 ```
+
+`--mode excerpts` tests the MCP server's excerpts-only mode: the server picks
+the pages, and `--model` stands in for the MCP client answering from them.
 
 Each run is saved in `eval/runs/`, and `eval/results.md` compares all runs:
 RAGAS faithfulness, answer relevancy, context precision and answer correctness
@@ -278,6 +287,30 @@ read is invented: staff who check it won't find the answer. Without it, the
 Food Code eval recommended gemma4:e2b for its speed, even though 16% of its
 answers with page references cited pages it never read.
 
+## MCP server
+
+`mcp_server/server.py` serves citewise to MCP clients over stdio. Setup,
+tools and limits are in [mcp_server/README.md](mcp_server/README.md).
+
+- **`ask_documents(question)`** answers with file-and-page citations, or
+  returns `not_covered`. Each citation links to the cited page as an MCP
+  resource, so the client can check it.
+- **`list_documents()`** lists the indexed PDFs; **`add_document(path)`** adds a
+  PDF from one allowed folder (`MCP_ADD_FOLDER`) and rebuilds the index.
+- **Two answer modes** (`MCP_ANSWER_MODE`): `local` (default), where your local
+  model writes the answer, or `excerpts`, where the client's model answers from
+  the best-matching pages and no local language model runs.
+
+The documents and the index stay on your Mac, but what a tool returns goes to
+the client's model, which may be a cloud model such as Claude: the answer and
+short excerpts in local mode, or about two full pages a question in excerpts
+mode.
+
+On a 32-question set of four SOPs, with qwen3:8b and thinking off, local mode
+cited the expected page for 96% of answerable questions and excerpts mode for
+100%. Both refused all 7 questions the documents don't cover and no answerable
+one. The median answer took 4.0 s in local mode and 2.0 s in excerpts mode.
+
 ## Project layout
 
 ```
@@ -296,6 +329,7 @@ answers with page references cited pages it never read.
 │   ├── query.py            # hybrid search, re-rank, answer with citations
 │   ├── lmstudio.py         # answer models served by LM Studio
 │   └── jobs.py             # background jobs: start, pause, resume, stop
+├── mcp_server/             # MCP server (see mcp_server/README.md)
 ├── eval/run_eval.py        # RAGAS scoring and run comparison
 ├── eval/rejudge.py         # re-grade saved runs with another judge
 ├── eval/retrieval_check.py # retrieval hit rate per pipeline stage, no LLM
@@ -309,7 +343,8 @@ answers with page references cited pages it never read.
 ## Limitations
 
 - Citations are PDF page positions (1 = first page of the file), not the page
-  numbers printed in the manual.
+  numbers printed in the manual. The model is told to cite these positions,
+  never printed page labels such as "Page 22 of 24".
 - Answers sometimes cite explanatory pages (such as the Food Code's Annex)
   alongside, or instead of, the page with the rule itself.
 - PDF only. Image-only pages may come through empty.
