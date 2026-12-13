@@ -1,4 +1,4 @@
-"""Start the citewise MCP server over stdio, as an MCP client would, list its tools and documents, and ask questions.
+"""Start the citewise MCP server over stdio, as an MCP client would, list its tools and documents, ask questions and open the first cited page.
 
 Usage:
     uv run python mcp_server/smoke_test.py "first question" "second question" ...
@@ -29,10 +29,14 @@ async def main(questions: list[str]) -> None:
             start = time.perf_counter()
             result = await session.call_tool("ask_documents", {"question": q}, read_timeout_seconds=600)
             print(f"\nQ: {q}  ({time.perf_counter() - start:.1f} s, error={result.is_error})")
-            if result.structured_content is not None:
-                print(json.dumps(result.structured_content, indent=2, ensure_ascii=False))
-            else:
+            if result.structured_content is None:
                 print(result.content)
+                continue
+            print(json.dumps(result.structured_content, indent=2, ensure_ascii=False))
+            citations = result.structured_content.get("citations") or []
+            if citations:  # open the first cited page, as a reader checking the citation would
+                page = await session.read_resource(citations[0]["uri"])
+                print(f"\n{citations[0]['uri']}:\n{page.contents[0].text[:400]}…")
 
 
 if __name__ == "__main__":
