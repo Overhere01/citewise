@@ -1,4 +1,4 @@
-"""Start the citewise MCP server over stdio, as an MCP client would, list its tools and ask questions.
+"""Start the citewise MCP server over stdio, as an MCP client would, list its tools and documents, and ask questions.
 
 Usage:
     uv run python mcp_server/smoke_test.py "first question" "second question" ...
@@ -22,6 +22,9 @@ async def main(questions: list[str]) -> None:
         await session.initialize()
         tools = await session.list_tools()
         print("tools:", [t.name for t in tools.tools])
+        listed = await session.call_tool("list_documents", {})
+        print(f"\nlist_documents (error={listed.is_error}):")
+        print(json.dumps(listed.structured_content, indent=2, ensure_ascii=False))
         for q in questions:
             start = time.perf_counter()
             result = await session.call_tool("ask_documents", {"question": q}, read_timeout_seconds=600)

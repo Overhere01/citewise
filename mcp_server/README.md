@@ -33,9 +33,11 @@ With Claude Desktop that is Anthropic's cloud.
    Use the full path to `uv` (`which uv`): Claude Desktop doesn't read your shell's `PATH`.
 3. Restart Claude Desktop. "citewise" appears in the tools menu.
 
-## Tool
+## Tools
 
-`ask_documents(question)` returns:
+### `ask_documents(question)`
+
+Returns:
 
 ```json
 {
@@ -51,6 +53,24 @@ With Claude Desktop that is Anthropic's cloud.
 ```
 
 `status` is `answered` or `not_covered`; a `not_covered` result has no answer and no citations.
+
+### `list_documents()`
+
+Lists the PDFs `ask_documents` answers from, with the same facts as the app's Documents page:
+
+```json
+{
+  "documents": [
+    {"file": "KitchenOps.pdf", "pages": 42, "added": "2026-12-12", "searchable": true},
+    {"file": "FoodSafety.pdf", "pages": null, "added": "2026-12-12", "searchable": false}
+  ],
+  "note": "Some PDFs are in the library but not indexed yet: rebuild the index in citewise."
+}
+```
+
+`pages` counts pages with text in the index. A PDF added to the library but not indexed yet has
+`pages: null`; one still in the index after it was removed from the library has `added: null`.
+Either way `note` says to rebuild the index.
 
 ## Test without Claude Desktop
 
