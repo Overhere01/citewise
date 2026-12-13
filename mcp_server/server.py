@@ -252,10 +252,11 @@ class ExcerptsResult(BaseModel):
     note: str = UNTRUSTED
 
 
+# A real example ("[Manual.pdf, p. 4]") rather than "[file, p. N]", which small models copy literally.
 ANSWER_FROM_EXCERPTS = (
-    "Answer only from these pages. After each fact, cite its page like [file, p. N], using the "
-    "file and page fields, never page numbers printed in the text. If the pages don't state the "
-    "answer, tell the user their documents don't cover it."
+    "Answer only from these pages. After each fact, cite its page like {example}, using each "
+    "excerpt's file and page fields, never page numbers printed in the text. If the pages don't "
+    "state the answer, tell the user their documents don't cover it."
 )
 NOT_COVERED = ("No page matched the question closely enough. Tell the user their documents "
                "don't cover it.")
@@ -272,7 +273,8 @@ def _excerpts(sources) -> ExcerptsResult:
         status="excerpts",
         excerpts=[Excerpt(file=s.source, page=s.page, score=round(s.score, 3), text=_clean(s.text),
                           uri=page_uri(s.source, s.page)) for s in keep],
-        searched=searched, instructions=ANSWER_FROM_EXCERPTS)
+        searched=searched,
+        instructions=ANSWER_FROM_EXCERPTS.format(example=f"[{keep[0].source}, p. {keep[0].page}]"))
 
 
 async def ask_excerpts(question: str) -> ExcerptsResult:
