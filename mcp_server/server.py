@@ -131,5 +131,54 @@ async def ask_documents(question: str) -> AskResult:
     return _result(answer)
 
 
+class Document(BaseModel):
+    file: str = Field(description="PDF file name, as citations name it")
+    pages: int | None = Field(description="pages with text in the index; null when not indexed yet")
+    added: str | None = Field(description="date the PDF was added to the library (YYYY-MM-DD)")
+    searchable: bool = Field(description="whether ask_documents can answer from it now")
+
+
+class DocumentList(BaseModel):
+    documents: list[Document]
+    note: str | None = Field(default=None, description="what to do when the library and index disagree")
+
+
+def _documents() -> DocumentList:
+    import json
+    from datetime import datetime
+
+    import settings
+
+    try:
+        keys = json.loads(settings.PAGES_FILE.read_text())  # "<file>#p<n>" -> page text
+    except (FileNotFoundError, json.JSONDecodeError):
+        keys = {}
+    pages: dict[str, int] = {}
+    for key in keys:
+        name = key.rsplit("#p", 1)[0]
+        pages[name] = pages.get(name, 0) + 1
+
+    added = {p.name: datetime.fromtimestamp(p.stat().st_mtime).strftime("%Y-%m-%d")
+             for p in settings.RAW_DIR.glob("*.pdf")}
+    docs = [Document(file=name, pages=pages.get(name), added=added.get(name), searchable=name in pages)
+            for name in sorted(added.keys() | pages.keys(), key=str.lower)]
+
+    notes = []
+    if any(d.pages is None for d in docs):
+        notes.append("Some PDFs are in the library but not indexed yet: rebuild the index in citewise.")
+    if any(d.added is None for d in docs):
+        notes.append("Some indexed PDFs were removed from the library: rebuild the index to drop them.")
+    return DocumentList(documents=docs, note=" ".join(notes) or None)
+
+
+@mcp.tool()
+async def list_documents() -> DocumentList:
+    """List the user's PDFs that ask_documents answers from, with page counts and dates added.
+
+    Use it to see what the documents cover before asking, or to explain a 'not_covered' result.
+    """
+    return await anyio.to_thread.run_sync(_documents)
+
+
 if __name__ == "__main__":
     mcp.run("stdio")
