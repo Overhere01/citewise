@@ -4,12 +4,15 @@ Run by an MCP client such as Claude Desktop:
     uv --directory <project folder> run python mcp_server/server.py
 
 It wraps src/query.py as is: the same index, retrieval, re-ranking and local model the
-Streamlit app uses. Index PDFs in the app (or with src/ingest.py) first.
+Streamlit app uses. Index PDFs in the app (or with src/ingest.py) first. add_document
+rebuilds the index through the app's job runner (src/jobs.py), which runs one job at a
+time, so the app and this server never write the index at once.
 
 Privacy: the PDFs and the index stay on this Mac, but whatever a tool returns (the answer,
 citations and short excerpts) goes to the client's model, which may be a cloud model.
 """
 
+import os
 import re
 import sys
 import threading
@@ -20,11 +23,12 @@ from urllib.parse import quote
 
 import anyio
 from mcp.server.mcpserver import MCPServer
-from mcp.server.mcpserver.exceptions import ResourceError, ResourceNotFoundError
+from mcp.server.mcpserver.exceptions import ResourceError, ResourceNotFoundError, ToolError
 from pydantic import BaseModel, Field
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
+sys.path.append(str(ROOT / "ui"))  # for estimates.py only (no Streamlit); last, so ui's names shadow nothing
 
 EXCERPT_CHARS = 300  # enough to check a citation without sending whole pages to the client
 CITE = re.compile(r"\[p\.\s*([\d,\s]+)\]")  # the answer prompt cites pages like [p. 42] or [p. 42, 57]
@@ -39,12 +43,42 @@ def _log(msg: str) -> None:
     print(f"citewise-mcp: {msg}", file=sys.stderr, flush=True)
 
 
+_index_mtime: list[float | None] = [None]  # pages.json's mtime when the engine was last used
+
+
+def _query():
+    """src/query.py, its cached engine dropped if the index was rebuilt since the last question
+    (from the app, the command line or add_document). Call with ENGINE_LOCK held."""
+    import query
+    import settings
+
+    try:
+        mtime = settings.PAGES_FILE.stat().st_mtime
+    except FileNotFoundError:
+        mtime = None
+    if _index_mtime[0] is not None and mtime != _index_mtime[0]:
+        query._retrieval.cache_clear()
+        query._query_engine.cache_clear()
+        _log("index changed: reloading it")
+    _index_mtime[0] = mtime
+    return query
+
+
+def _indexing():
+    """The index rebuild running now (from the app or add_document), or None."""
+    import jobs
+
+    job = jobs.running()
+    return job if job and job.kind == "ingest" else None
+
+
 def _warm_up() -> None:
     """Load the re-ranker, BM25 index and embedder now, so the first question doesn't pay for it."""
     try:
+        if _indexing():
+            return  # the first question after the rebuild loads it instead
         with ENGINE_LOCK:
-            import query
-            query.retrieve_nodes("warm up")
+            _query().retrieve_nodes("warm up")
         _log("ready")
     except Exception as e:  # the tool reports the same problem when it is called
         _log(f"warm-up failed: {e}")
@@ -127,15 +161,19 @@ async def ask_documents(question: str) -> AskResult:
     the answer, citations and excerpts returned here are then shared with you.
     """
     def run():
+        if job := _indexing():  # the index is being replaced: answers would come from a half-built one
+            raise ToolError(f"citewise is rebuilding its index ({job.label}). Try again when "
+                            "list_documents no longer shows it indexing.")
         with ENGINE_LOCK:
-            import query
-            return query.ask(question)
+            return _query().ask(question)
 
     try:
         answer = await anyio.to_thread.run_sync(run)
+    except ToolError:
+        raise
     except Exception as e:
         # IndexMissingError and model-server errors carry a message meant for the user.
-        raise RuntimeError(f"citewise couldn't answer: {e}") from e
+        raise ToolError(f"citewise couldn't answer: {e}") from e
     return _result(answer)
 
 
@@ -177,6 +215,7 @@ class Document(BaseModel):
 
 class DocumentList(BaseModel):
     documents: list[Document]
+    indexing: str | None = Field(default=None, description="the index rebuild in progress, if any")
     note: str | None = Field(default=None, description="what to do when the library and index disagree")
 
 
@@ -200,12 +239,20 @@ def _documents() -> DocumentList:
     docs = [Document(file=name, pages=pages.get(name), added=added.get(name), searchable=name in pages)
             for name in sorted(added.keys() | pages.keys(), key=str.lower)]
 
+    indexing = None
+    if job := _indexing():
+        import estimates
+
+        done, step = estimates.ingest_progress(job)
+        indexing = f"{job.label}: {step} ({done:.0%})"
     notes = []
-    if any(d.pages is None for d in docs):
+    if indexing:
+        notes.append("ask_documents is unavailable until the rebuild finishes.")
+    elif any(d.pages is None for d in docs):
         notes.append("Some PDFs are in the library but not indexed yet: rebuild the index in citewise.")
     if any(d.added is None for d in docs):
         notes.append("Some indexed PDFs were removed from the library: rebuild the index to drop them.")
-    return DocumentList(documents=docs, note=" ".join(notes) or None)
+    return DocumentList(documents=docs, indexing=indexing, note=" ".join(notes) or None)
 
 
 @mcp.tool()
@@ -215,6 +262,79 @@ async def list_documents() -> DocumentList:
     Use it to see what the documents cover before asking, or to explain a 'not_covered' result.
     """
     return await anyio.to_thread.run_sync(_documents)
+
+
+class AddResult(BaseModel):
+    status: Literal["indexing"]
+    file: str = Field(description="the PDF's name in the library, as citations will name it")
+    pages: int = Field(description="pages in the PDF")
+    estimate_minutes: float = Field(description="expected time to rebuild the index, from this Mac's past runs")
+    note: str
+
+
+def add_folder() -> Path | None:
+    """The one folder add_document may read from: MCP_ADD_FOLDER in .env."""
+    import settings  # noqa: F401  (loads .env)
+
+    folder = os.getenv("MCP_ADD_FOLDER")
+    return Path(folder).expanduser().resolve() if folder else None
+
+
+def _add(path: str) -> AddResult:
+    import estimates
+    import jobs
+    import settings
+
+    root = add_folder()
+    if root is None:
+        raise ToolError("add_document is off. To turn it on, set MCP_ADD_FOLDER in citewise's .env "
+                        "to the folder PDFs may be added from, then restart the MCP client.")
+    pdf = Path(path).expanduser()
+    pdf = (pdf if pdf.is_absolute() else root / pdf).resolve()  # resolve() follows symlinks and ..
+    if not pdf.is_relative_to(root):
+        raise ToolError(f"Only PDFs inside {root} can be added.")
+    if not pdf.is_file():
+        raise ToolError(f"There's no file at {pdf}.")
+    data = pdf.read_bytes()
+    if pdf.suffix.lower() != ".pdf" or not data.startswith(b"%PDF"):
+        raise ToolError(f"{pdf.name} isn't a PDF.")
+
+    name = settings.library_name(pdf.name)
+    dest = settings.RAW_DIR / name
+    if dest.exists():
+        raise ToolError(f"{name} is already in the library. To replace it, use the Documents page in citewise.")
+    if job := jobs.running():
+        raise ToolError(f"citewise is busy ({job.label}). Try again when it finishes.")
+
+    plan = estimates.library_plan({name: data})
+    settings.RAW_DIR.mkdir(parents=True, exist_ok=True)
+    dest.write_bytes(data)  # written, not copied, so the date added is today
+    for ext in (".json", ".md"):  # parsed output left from an earlier PDF of the same name
+        (settings.PROCESSED_DIR / f"{dest.stem}{ext}").unlink(missing_ok=True)
+    try:
+        jobs.start("ingest", f"Adding {name} and rebuilding the index (from an MCP client)",
+                   [jobs.python("src/ingest.py")], outputs={"plan": plan}, estimate=plan["total"])
+    except RuntimeError as e:  # a job started between the check above and now
+        dest.unlink(missing_ok=True)
+        raise ToolError(f"citewise is busy: {e}") from e
+    _log(f"indexing {name}")
+    pages = next(p["pages"] for p in plan["pdfs"] if p["name"] == name)
+    return AddResult(
+        status="indexing", file=name, pages=pages, estimate_minutes=round(plan["total"] / 60, 1),
+        note="The whole index is rebuilt in the background, and the citewise app shows its progress. "
+             "list_documents shows the file as searchable when it's done; until then ask_documents "
+             "is unavailable.")
+
+
+@mcp.tool()
+async def add_document(path: str) -> AddResult:
+    """Add a PDF to the user's citewise library and rebuild the index so ask_documents can use it.
+
+    `path` must be inside the one folder the user allowed (MCP_ADD_FOLDER in citewise's .env),
+    as an absolute path or relative to that folder. Indexing runs in the background and takes
+    minutes; this returns as soon as it starts. No other file is read.
+    """
+    return await anyio.to_thread.run_sync(_add, path)
 
 
 if __name__ == "__main__":
