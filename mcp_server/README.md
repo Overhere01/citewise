@@ -73,7 +73,33 @@ Lists the PDFs `ask_documents` answers from, with the same facts as the app's Do
 
 `pages` counts pages with text in the index. A PDF added to the library but not indexed yet has
 `pages: null`; one still in the index after it was removed from the library has `added: null`.
-Either way `note` says to rebuild the index.
+Either way `note` says to rebuild the index. While the index is being rebuilt, `indexing` names
+the job and its progress.
+
+### `add_document(path)`
+
+Copies a PDF into the library (`data/raw/`) and rebuilds the index in the background, returning
+as soon as the rebuild starts:
+
+```json
+{"status": "indexing", "file": "Kitchen SOP.pdf", "pages": 12, "estimate_minutes": 1.4,
+ "note": "The whole index is rebuilt in the background, …"}
+```
+
+It reads only PDFs inside one folder, set in `.env` (absolute paths or paths relative to it):
+
+```bash
+MCP_ADD_FOLDER=~/Documents/citewise-inbox
+```
+
+Unset, `add_document` is off and says how to turn it on. It refuses paths outside the folder
+(symlinks and `..` included), files that aren't PDFs, names already in the library (replace
+those on the app's Documents page) and requests while another job runs.
+
+The rebuild runs through the app's job runner, the same one the Documents page uses, so only one
+job runs at a time and the page shows its progress. While it runs, `list_documents` reports it
+under `indexing` and `ask_documents` declines to answer from the half-built index. The server
+reloads the index when it changes, whether rebuilt here, in the app or with `src/ingest.py`.
 
 ## Resource: cited page
 
