@@ -4,6 +4,7 @@ Usage:
     uv run python eval/run_eval.py                        # answer model from .env
     uv run python eval/run_eval.py --model qwen2.5:32b    # same questions, another model
     uv run python eval/run_eval.py --limit 5              # quick smoke run
+    uv run python eval/run_eval.py --mode excerpts        # the MCP server's excerpts-only mode
 
 Question file (default eval/questions.jsonl), one JSON object per line:
     {"question": "...", "expected_answer": "...", "source_page": 100}
@@ -19,10 +20,18 @@ Each run is saved to eval/runs/<time>_<model>.json, and eval/results.md is
 rebuilt from every saved run, newest first, so models can be compared side by
 side. The judge (JUDGE_MODEL in .env) scores every run, whichever model
 answered, so scores stay comparable.
+
+--mode excerpts tests the MCP server's excerpts-only mode: the server's own code picks the
+pages (or returns not_covered), and --model stands in for the MCP client, answering from
+the tool result with the server's instructions. A not_covered result counts as a refusal
+without asking the model. A refusal is any reply saying the documents don't cover, state
+or mention the answer, since a client won't use citewise's fixed no-answer sentence.
 """
 
 import argparse
 import asyncio
+import functools
+import importlib.util
 import json
 import math
 import re
@@ -39,7 +48,8 @@ import settings  # noqa: E402
 import jobs  # noqa: E402
 import lmstudio  # noqa: E402
 from jobs import checkpoint  # noqa: E402
-from query import NO_ANSWER, TOP_K, stream, uses_thinking  # noqa: E402
+from query import (NO_ANSWER, TOP_K, Source, StreamingAnswer, _llm, search, stream,  # noqa: E402
+                   uses_thinking)
 
 RUNS_DIR = EVAL_DIR / "runs"
 RESULTS_FILE = EVAL_DIR / "results.md"
@@ -153,8 +163,48 @@ def page_checks(q: dict, retrieved: list[int], keys: list[str], cited: set[int])
             "citation_hit": any(f"{q['document']}#p{p}" in found for p in cited)}
 
 
-def is_refusal(answer: str) -> bool:
+# How a client model says the pages lack the answer, in excerpts mode ("The documents don't state…").
+CLIENT_REFUSAL = re.compile(
+    r"\b(?:don't|do not|doesn't|does not|didn't|did not)\s+(?:\w+\s+)?"
+    r"(?:cover|contain|state|mention|specify|include|provide|say|list|give)\b"
+    r"|\bnot (?:\w+ )?(?:covered|stated|mentioned|specified|provided|included|listed|given)\b"
+    r"|\bno (?:information|mention)\b",
+    re.IGNORECASE)
+
+
+def is_refusal(answer: str, mode: str = "local") -> bool:
+    if mode == "excerpts":
+        return bool(CLIENT_REFUSAL.search(answer.replace("\u2019", "'")))
     return NO_ANSWER.rstrip(".").lower() in answer.lower()
+
+
+@functools.cache
+def mcp_server():
+    """mcp_server/server.py, loaded as a module so excerpts mode uses the server's own page selection."""
+    path = settings.PROJECT_ROOT / "mcp_server" / "server.py"
+    spec = importlib.util.spec_from_file_location("citewise_mcp_server", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def excerpts_stream(question: str, model: str) -> StreamingAnswer:
+    """The MCP server's excerpts-only mode, with `model` standing in for the client that answers."""
+    server = mcp_server()
+    result = server._excerpts(search(question))
+    sources = [Source(source=e.file, page=e.page, score=e.score, text=e.text) for e in result.excerpts]
+    if result.status == "not_covered":
+        return StreamingAnswer(tokens=iter([NO_ANSWER]), sources=sources)
+    from llama_index.core.llms import ChatMessage
+
+    messages = [
+        ChatMessage(role="system", content=server.INSTRUCTIONS["excerpts"]),
+        ChatMessage(role="user", content=(
+            f"{question}\n\n(You called the ask_documents tool with this question. It returned:)\n"
+            f"{result.model_dump_json(indent=2)}")),
+    ]
+    tokens = (r.delta for r in _llm(model).stream_chat(messages) if r.delta)
+    return StreamingAnswer(tokens=tokens, sources=sources)
 
 
 def recall_at_k(expected: list[int], retrieved: list[int]) -> float | None:
@@ -168,14 +218,14 @@ def citations_valid(cited: set[int] | list[int], retrieved: list[int]) -> bool |
     return set(cited) <= set(retrieved) if cited else None
 
 
-def answer_all(questions: list[dict], model: str) -> list[dict]:
+def answer_all(questions: list[dict], model: str, mode: str = "local") -> list[dict]:
     """Phase 1: the model under test answers every question, streamed and timed."""
     results = []
     for i, q in enumerate(questions, start=1):
         checkpoint()  # app jobs can pause here, between questions
         start, first_token, text, sources = time.perf_counter(), None, "", []
         try:
-            a = stream(q["question"], model=model)
+            a = excerpts_stream(q["question"], model) if mode == "excerpts" else stream(q["question"], model=model)
             sources = a.sources
             for piece in a.tokens:
                 if first_token is None:
@@ -206,7 +256,7 @@ def answer_all(questions: list[dict], model: str) -> list[dict]:
             "cited_pages": sorted(cited),
             **page_checks(q, retrieved, keys, cited),
             "citations_valid": citations_valid(cited, retrieved),
-            "refused": is_refusal(text),
+            "refused": is_refusal(text, mode),
             "contexts": [s.text for s in sources],
         })
         print(f"  [{i}/{len(questions)}] {seconds:5.1f}s  {q['question'][:70]}")
@@ -380,15 +430,16 @@ def write_results_md(runs_dir: Path = RUNS_DIR) -> Path:
         "Hallucination: answers with a claim the pages don't back, or any answer to an unanswerable "
         "question. First token: median wait until the answer starts appearing.",
         "",
-        "| Run | Answer model | Thinking | Judge (context) | Questions | Faithfulness | Answer relevancy "
+        "| Run | Answer model | Mode | Thinking | Judge (context) | Questions | Faithfulness | Answer relevancy "
         "| Context precision | Answer correctness | Retrieval hit | Recall@K | Citation hit | Valid citations "
         "| Hallucination | Correct refusals | False refusals | Median time | p90 time | First token |",
-        "|" + " --- |" * 19,
+        "|" + " --- |" * 20,
     ]
     for run in runs:
         m, s = run["run"], run["summary"]
         lines.append(
-            f"| {m['started'][:16].replace('T', ' ')} | `{m['model']}` | {'on' if m['thinking'] else 'off'} "
+            f"| {m['started'][:16].replace('T', ' ')} | `{m['model']}` | {m.get('mode', 'local')} "
+            f"| {'on' if m['thinking'] else 'off'} "
             f"| `{m['judge']}` ({judge_context(m) // 1024}k) | {s['questions']} ({s['unanswerable']} unanswerable) "
             f"| {fmt(s['faithfulness'])} | {fmt(s['answer_relevancy'])} | {fmt(s['context_precision'])} "
             f"| {fmt(s.get('answer_correctness'))} "
@@ -411,7 +462,7 @@ def write_results_md(runs_dir: Path = RUNS_DIR) -> Path:
                 None
             ] if why
         ]
-        lines += ["", f"## Misses in the latest run ({latest['run']['model']})", ""]
+        lines += ["", f"## Misses in the latest run ({latest['run']['model']}, {latest['run'].get('mode', 'local')} mode)", ""]
         lines += [f"- {why}: {r['question']}" for r, why in misses] or ["None."]
     results_file.write_text("\n".join(lines) + "\n")
     return results_file
@@ -422,6 +473,9 @@ def main() -> None:
     parser.add_argument("--model", default=settings.LLM_MODEL, help=f"answer model (default: {settings.LLM_MODEL})")
     parser.add_argument("--questions", type=Path, default=EVAL_DIR / "questions.jsonl", help="question file")
     parser.add_argument("--limit", type=int, help="only the first N questions")
+    parser.add_argument("--mode", choices=["local", "excerpts"], default="local",
+                        help="local: citewise answers (default); excerpts: the MCP server's excerpts-only "
+                             "mode, with --model as the client answering from the pages")
     parser.add_argument("--runs-dir", type=Path, default=RUNS_DIR,
                         help="where to save runs (default eval/runs/); use another folder for trial runs")
     args = parser.parse_args()
@@ -431,6 +485,7 @@ def main() -> None:
     meta = {
         "started": started.isoformat(timespec="seconds"),
         "model": args.model,
+        "mode": args.mode,
         "thinking": uses_thinking(args.model),
         "judge": settings.JUDGE_MODEL,
         "judge_context": JUDGE_CONTEXT,
@@ -441,12 +496,13 @@ def main() -> None:
         "questions_file": str(path.relative_to(settings.PROJECT_ROOT)
                               if (path := args.questions.resolve()).is_relative_to(settings.PROJECT_ROOT) else path),
     }
-    print(f"Answering {len(questions)} questions with {args.model} (thinking {'on' if meta['thinking'] else 'off'})")
+    print(f"Answering {len(questions)} questions with {args.model} (thinking {'on' if meta['thinking'] else 'off'}"
+          f"{', excerpts mode' if args.mode == 'excerpts' else ''})")
     def work_time() -> float:  # wall time minus pauses
         return time.time() - jobs.paused_seconds
 
     t = work_time()
-    results = answer_all(questions, args.model)
+    results = answer_all(questions, args.model, args.mode)
     if lmstudio.is_lmstudio(args.model):
         lmstudio.unload(args.model)  # free its memory for the grader, which runs in Ollama
     print(f"Judging with {settings.JUDGE_MODEL}")
@@ -458,7 +514,8 @@ def main() -> None:
     for r in results:
         r.pop("contexts")  # full page text; too bulky to keep in the run file
     args.runs_dir.mkdir(parents=True, exist_ok=True)
-    run_file = args.runs_dir / f"{started:%Y%m%d-%H%M%S}_{re.sub(r'[^A-Za-z0-9.-]', '_', args.model)}.json"
+    suffix = "_excerpts" if args.mode == "excerpts" else ""
+    run_file = args.runs_dir / f"{started:%Y%m%d-%H%M%S}_{re.sub(r'[^A-Za-z0-9.-]', '_', args.model)}{suffix}.json"
     run_file.write_text(json.dumps({"run": meta, "summary": summary, "results": results}, indent=2))
     results_file = write_results_md(args.runs_dir)
 
