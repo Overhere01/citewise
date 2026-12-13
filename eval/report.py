@@ -126,6 +126,13 @@ def load_runs(runs_dir: Path, judge: str | None = None) -> tuple[list[dict], lis
                   key=lambda r: r["run"].get("judged", r["run"]["started"]), reverse=True)
     if not runs:
         raise SystemExit(f"No runs in {runs_dir}. Run eval/run_eval.py first.")
+    # A model run both with and without thinking is compared as two entries, e.g. "qwen3:8b (thinking off)".
+    modes: dict[str, set] = {}
+    for r in runs:
+        modes.setdefault(r["run"]["model"], set()).add(bool(r["run"].get("thinking")))
+    for r in runs:
+        if len(modes[r["run"]["model"]]) > 1:
+            r["run"]["model"] += f" (thinking {'on' if r['run'].get('thinking') else 'off'})"
     if judge:
         runs_by_judge = [r for r in runs if r["run"]["judge"] == judge]
         if not runs_by_judge:
