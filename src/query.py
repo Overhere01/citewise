@@ -45,8 +45,11 @@ QA_PROMPT = PromptTemplate(
     "Rules:\n"
     f'- If the excerpts do not contain the answer, reply exactly: "{NO_ANSWER}"\n'
     "- Use only facts stated in the excerpts. Do not add outside knowledge.\n"
-    "- After each sentence that uses an excerpt, cite its page like [p. 42]. "
-    "If several excerpts state the same fact, cite all their pages like [p. 42, 57].\n"
+    "- After each sentence that uses an excerpt, copy that excerpt's cite_as label exactly, "
+    "like [Manual.pdf, p. 42]. If several excerpts state the same fact, combine their labels "
+    "like [Manual.pdf, p. 42; Guide.pdf, p. 3].\n"
+    "- Never cite page numbers printed in the excerpt text (such as \"Page 22 of 24\"): "
+    "only the cite_as labels.\n"
     "- Prefer excerpts that state the requirement itself over ones that explain "
     "its history or rationale.\n"
     "- Be concise.\n\n"
@@ -100,10 +103,13 @@ class PageExpander(BaseNodePostprocessor):
             if key in seen:
                 continue
             seen.add(key)
+            source, page_no = n.node.metadata["source"], n.node.metadata["page"]
             page = TextNode(
                 text=self.pages.get(key, n.node.get_content()),
                 id_=key,
-                metadata=n.node.metadata,
+                # cite_as is a ready-made citation for the LLM to copy: copying it is more reliable
+                # than working out the page, which a page printing "Page 22 of 24" can mislead.
+                metadata={**n.node.metadata, "cite_as": f"[{source}, p. {page_no}]"},
                 excluded_embed_metadata_keys=n.node.excluded_embed_metadata_keys,
             )
             out.append(NodeWithScore(node=page, score=n.score))

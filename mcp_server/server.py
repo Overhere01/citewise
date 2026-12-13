@@ -31,7 +31,10 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.append(str(ROOT / "ui"))  # for estimates.py only (no Streamlit); last, so ui's names shadow nothing
 
 EXCERPT_CHARS = 300  # enough to check a citation without sending whole pages to the client
-CITE = re.compile(r"\[p\.\s*([\d,\s]+)\]")  # the answer prompt cites pages like [p. 42] or [p. 42, 57]
+# The answer prompt cites like [Manual.pdf, p. 42] or [Manual.pdf, p. 42, 57; Guide.pdf, p. 3];
+# older answers, and models that drop the file name, write [p. 42].
+CITATION = re.compile(r"\[([^\[\]]*\bp\.\s*\d[^\[\]]*)\]")
+CITED = re.compile(r"(?:^|;)\s*(?:(?P<file>[^;]*?)\s*,\s*)?p\.\s*(?P<pages>\d+(?:\s*,\s*(?:p\.\s*)?\d+)*)")
 # One question at a time: the engine is built lazily and isn't safe to build from two threads,
 # and the local model answers one question at a time anyway.
 ENGINE_LOCK = threading.Lock()
@@ -115,8 +118,11 @@ def page_uri(file: str, page: int) -> str:
 
 class AskResult(BaseModel):
     status: Literal["answered", "not_covered"]
-    answer: str | None = Field(description="the answer with [p. N] page markers; null when not_covered")
-    citations: list[Citation] = Field(description="the pages the answer cites")
+    answer: str | None = Field(description="the answer with [file, p. N] citations; null when not_covered")
+    citations: list[Citation] = Field(description="the pages the answer cites, each one the model was shown")
+    unmatched_citations: list[str] = Field(
+        default_factory=list,
+        description="citations in the answer that match no page the model was shown; don't trust those")
     searched: list[str] = Field(description="the files whose pages were searched closest to the question")
     note: str = UNTRUSTED
 
@@ -126,11 +132,24 @@ def _excerpt(text: str) -> str:
     return text if len(text) <= EXCERPT_CHARS else text[:EXCERPT_CHARS].rsplit(" ", 1)[0] + "…"
 
 
-def _cited_pages(answer: str) -> list[int]:
-    pages = []
-    for group in CITE.findall(answer):
-        pages += [int(p) for p in re.findall(r"\d+", group) if int(p) not in pages]
-    return pages
+def _cited(answer: str) -> list[tuple[str | None, int]]:
+    """(file or None, page) for each page the answer cites, in order, without repeats."""
+    out = []
+    for inside in CITATION.findall(answer):
+        file = None
+        for m in CITED.finditer(inside):
+            # A bare "p. 2" after "Guide.pdf, p. 1;" in the same brackets means the same file.
+            file = (m["file"] or "").strip() or file
+            for page in re.findall(r"\d+", m["pages"]):
+                if (file, int(page)) not in out:
+                    out.append((file, int(page)))
+    return out
+
+
+def _same_file(cited: str, source: str) -> bool:
+    """Whether a cited file name means this source, allowing for case and a dropped ".pdf"."""
+    norm = lambda name: name.casefold().removesuffix(".pdf").strip()  # noqa: E731
+    return norm(cited) == norm(source)
 
 
 def _result(answer) -> AskResult:
@@ -140,16 +159,22 @@ def _result(answer) -> AskResult:
     if query.NO_ANSWER.rstrip(".").lower() in answer.text.lower():
         return AskResult(status="not_covered", answer=None, citations=[], searched=searched)
 
-    # The prompt cites pages without file names, so match each cited page to the excerpts the
-    # model was given. A page number found in two files yields a citation for each.
-    citations, seen = [], set()
-    for page in _cited_pages(answer.text):
-        for s in answer.sources:
-            if s.page == page and (s.source, page) not in seen:
-                seen.add((s.source, page))
-                citations.append(Citation(file=s.source, page=page, excerpt=_excerpt(s.text),
-                                          uri=page_uri(s.source, page)))
-    return AskResult(status="answered", answer=answer.text, citations=citations, searched=searched)
+    # Match each citation to an excerpt the model was given: by file and page, or, when the model
+    # left the file out, by page alone if exactly one excerpt has that page. Anything else is
+    # reported as unmatched rather than pinned to whichever file happens to have that page number.
+    citations, unmatched, seen = [], [], set()
+    for file, page in _cited(answer.text):
+        hits = [s for s in answer.sources if s.page == page and (file is None or _same_file(file, s.source))]
+        if len({s.source for s in hits}) != 1:
+            unmatched.append(f"{file}, p. {page}" if file else f"p. {page}")
+            continue
+        s = hits[0]
+        if (s.source, page) not in seen:
+            seen.add((s.source, page))
+            citations.append(Citation(file=s.source, page=page, excerpt=_excerpt(s.text),
+                                      uri=page_uri(s.source, page)))
+    return AskResult(status="answered", answer=answer.text, citations=citations,
+                     unmatched_citations=unmatched, searched=searched)
 
 
 @mcp.tool()
