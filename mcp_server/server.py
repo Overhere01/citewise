@@ -264,7 +264,7 @@ NOT_COVERED = ("No page matched the question closely enough. Tell the user their
 
 def _excerpts(sources) -> ExcerptsResult:
     searched = list(dict.fromkeys(s.source for s in sources))
-    best = sources[0].score if sources else 0.0
+    best = max((s.score for s in sources), default=0.0)  # pages are ranked rule-first, not by score
     if best < MIN_SCORE:
         return ExcerptsResult(status="not_covered", excerpts=[], searched=searched,
                               instructions=NOT_COVERED)

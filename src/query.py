@@ -10,6 +10,7 @@ Run src/ingest.py first. Other code (app.py, eval/run_eval.py) can import
 import argparse
 import functools
 import json
+import re
 import sys
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -35,6 +36,13 @@ CONTEXT = 16384  # tokens; fits TOP_K full pages plus thinking
 TOP_K = 8  # distinct pages the LLM reads (8 found the answer page for 35/40 eval questions, 5 for 27-29)
 CANDIDATES = 20  # excerpts each retriever proposes before fusion
 NO_ANSWER = "The documents provided don't cover this."
+# Pages from a document's first "Annex", "Appendix" or "Index" heading on are supplementary: they
+# restate or comment on the rules. The re-ranker often prefers them (the FDA Food Code repeats most
+# rules in its annexes), so the model cited commentary instead of the rule. Ranking them as if they
+# scored SUPPLEMENT_WEIGHT x as well put the rule page first for 24 of 40 Food Code questions instead
+# of 12, and in the top 8 for 38 instead of 36. An annex page still wins when it scores 5x better.
+SUPPLEMENT_HEADING = re.compile(r"(?im)^#+\s*(?:annex|appendix|appendices|index)\b")
+SUPPLEMENT_WEIGHT = 0.2
 
 QA_PROMPT = PromptTemplate(
     "You answer questions about standard operating procedures using only the "
@@ -90,13 +98,21 @@ class PageExpander(BaseNodePostprocessor):
     Giving the LLM the whole page keeps such rules intact. Pages appearing
     more than once are kept only at their best rank, and the first `top_k`
     distinct pages are kept (so several chunks of one page don't crowd out
-    other pages).
+    other pages). Supplementary pages (annexes, appendices, index) are ranked
+    below rule pages that score nearly as well; see SUPPLEMENT_WEIGHT.
     """
 
     pages: dict[str, str]
     top_k: int = TOP_K
+    supplement_from: dict[str, int] = {}  # document -> first supplementary page; see supplement_starts()
 
     def _postprocess_nodes(self, nodes, query_bundle=None):
+        def weight(n) -> float:
+            start = self.supplement_from.get(n.node.metadata["source"])
+            return SUPPLEMENT_WEIGHT if start and int(n.node.metadata["page"]) >= start else 1.0
+
+        # Reorder only: each page keeps the re-ranker's own score, which excerpts mode compares to a cutoff.
+        nodes = sorted(nodes, key=lambda n: (n.score or 0.0) * weight(n), reverse=True)
         seen, out = set(), []
         for n in nodes:
             key = f"{n.node.metadata['source']}#p{n.node.metadata['page']}"
@@ -159,6 +175,16 @@ def _llm(model: str) -> Ollama | OpenAILike:
     )
 
 
+def supplement_starts(pages: dict[str, str]) -> dict[str, int]:
+    """For each document with an annex, appendix or index, the page where it starts."""
+    starts: dict[str, int] = {}
+    for key, text in pages.items():
+        if SUPPLEMENT_HEADING.search(text):
+            doc, page = key.rsplit("#p", 1)
+            starts[doc] = min(starts.get(doc, int(page)), int(page))
+    return starts
+
+
 @functools.cache  # built once per process and shared by every model
 def _retrieval():
     client = settings.chroma_client()
@@ -188,7 +214,8 @@ def _retrieval():
     # text above background discussion of the same topic. All candidates are
     # kept in that order; PageExpander then takes the best TOP_K distinct pages.
     rerank = SentenceTransformerRerank(model=settings.RERANK_MODEL, top_n=CANDIDATES)
-    expand = PageExpander(pages=json.loads(settings.PAGES_FILE.read_text()))
+    pages = json.loads(settings.PAGES_FILE.read_text())
+    expand = PageExpander(pages=pages, supplement_from=supplement_starts(pages))
     return retriever, [rerank, expand]
 
 
