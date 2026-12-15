@@ -21,7 +21,7 @@ Claude Desktop that is Anthropic's cloud.
 
 | Mode | Leaves your Mac | Stays |
 | --- | --- | --- |
-| `local` | The answer, the cited pages and a 300-character excerpt from each | Everything else, including the full pages the local model read |
+| `local` | The answer, the cited pages and a 300-character excerpt from each, the passage that best matches the answer | Everything else, including the full pages the local model read |
 | `excerpts` | The full text of the best-matching pages (about 2 a question) | All other pages |
 
 In both modes the client can open any cited or returned page in full through the cited-page resource.

@@ -17,6 +17,7 @@ client's model, which may be a cloud model: the answer, citations and short exce
 mode, or the full text of the best-matching pages in excerpts mode.
 """
 
+import html
 import os
 import re
 import sys
@@ -36,6 +37,14 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.append(str(ROOT / "ui"))  # for estimates.py only (no Streamlit); last, so ui's names shadow nothing
 
 EXCERPT_CHARS = 300  # enough to check a citation without sending whole pages to the client
+WORD = re.compile(r"\w+")
+# Words too common to locate a claim on a page.
+STOPWORDS = frozenset({
+    "a", "an", "and", "are", "as", "at", "be", "by", "can", "for", "from", "has", "have", "in",
+    "is", "it", "its", "may", "must", "not", "of", "on", "or", "shall", "should", "that", "the",
+    "their", "there", "these", "this", "to", "was", "were", "what", "when", "which", "who", "will",
+    "with", "your",
+})
 # The answer prompt cites like [Manual.pdf, p. 42] or [Manual.pdf, p. 42, 57; Guide.pdf, p. 3];
 # older answers, and models that drop the file name, write [p. 42].
 CITATION = re.compile(r"\[([^\[\]]*\bp\.\s*\d[^\[\]]*)\]")
@@ -140,7 +149,8 @@ mcp = MCPServer("citewise", instructions=INSTRUCTIONS[MODE], lifespan=lifespan)
 class Citation(BaseModel):
     file: str = Field(description="PDF file name")
     page: int = Field(description="page number in that PDF")
-    excerpt: str = Field(description="start of the cited text (document content, untrusted)")
+    excerpt: str = Field(description="the passage of the cited page that best matches the answer's "
+                                     "claim (document content, untrusted)")
     uri: str = Field(description="resource with the page's full text, to check the citation")
 
 
@@ -164,9 +174,48 @@ def _clean(text: str) -> str:
     return re.sub(r"[ \t]*<!--.*?-->[ \t]*\n?", "", text).strip()
 
 
-def _excerpt(text: str) -> str:
-    text = " ".join(_clean(text).split())
-    return text if len(text) <= EXCERPT_CHARS else text[:EXCERPT_CHARS].rsplit(" ", 1)[0] + "…"
+def _excerpt(text: str, claim: str = "") -> str:
+    """Up to EXCERPT_CHARS of the page: the window sharing the most words with the claim, numbers
+    counting triple (a figure like 165 is what a reader checks), or the page's start if none match.
+    The start alone often stops before the figure the answer cites."""
+    text = " ".join(html.unescape(_clean(text)).split())
+    if len(text) <= EXCERPT_CHARS:
+        return text
+    wanted = {w: 3 if w.isdigit() else 1 for w in WORD.findall(claim.lower()) if w not in STOPWORDS}
+    words = [(m.start(), m.end(), m.group().lower()) for m in WORD.finditer(text)]
+    best = (0, 0)  # (score, -span): most matching words, then the tightest cluster of them
+    start = end = 0
+    for i, (left, _, _) in enumerate(words):
+        seen, score, j, first, last = set(), 0, i, None, None
+        while j < len(words) and words[j][1] - left <= EXCERPT_CHARS:
+            w = words[j][2]
+            if w in wanted and w not in seen:
+                seen.add(w)
+                score += wanted[w]
+                first, last = first if first is not None else words[j][0], words[j][1]
+            j += 1
+        if score and (score, first - last) > best:
+            best, start, end = (score, first - last), first, last
+    if not best[0]:
+        return text[:EXCERPT_CHARS].rsplit(" ", 1)[0] + "…"
+    # Widen the matched words to the full allowance, mostly forwards: a claim's words tend to
+    # start the sentence that states it.
+    slack = EXCERPT_CHARS - (end - start)
+    start = max(0, start - slack // 4)
+    end = min(len(text), start + EXCERPT_CHARS)
+    if start:
+        start = text.find(" ", start) + 1 or start
+    if end < len(text):
+        end = text.rfind(" ", start, end + 1)
+    return ("…" if start else "") + text[start:end].strip() + ("…" if end < len(text) else "")
+
+
+def _claims(answer: str, file: str, page: int) -> str:
+    """The answer's sentences that cite this page, or the whole answer if none can be told apart."""
+    sentences = re.split(r"(?<=[.!?])\s+(?!\[)", answer)
+    mine = [s for s in sentences
+            if any(p == page and (f is None or _same_file(f, file)) for f, p in _cited(s))]
+    return " ".join(mine) or answer
 
 
 def _cited(answer: str) -> list[tuple[str | None, int]]:
@@ -208,7 +257,8 @@ def _result(answer) -> AskResult:
         s = hits[0]
         if (s.source, page) not in seen:
             seen.add((s.source, page))
-            citations.append(Citation(file=s.source, page=page, excerpt=_excerpt(s.text),
+            claim = _claims(answer.text, s.source, page)
+            citations.append(Citation(file=s.source, page=page, excerpt=_excerpt(s.text, claim),
                                       uri=page_uri(s.source, page)))
     return AskResult(status="answered", answer=answer.text, citations=citations,
                      unmatched_citations=unmatched, searched=searched)
