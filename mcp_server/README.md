@@ -4,6 +4,12 @@ An MCP server that lets Claude Desktop, Claude Code or any MCP client ask questi
 indexed in citewise. Answers cite file and page. When the documents don't cover a question, the
 tool returns `not_covered` instead of an answer.
 
+<video src="https://github.com/Overhere01/citewise/raw/main/docs/images/citewise-mcp-demo.mp4" controls muted width="100%"></video>
+
+[Demo video](../docs/images/citewise-mcp-demo.mp4) (21 s): Claude Code asks the FDA Food Code two
+questions through citewise. The first gets an answer cited to page 91; the second, about minimum
+wage, gets told the documents don't cover it. Waits are shortened.
+
 It reuses citewise's engine as is (`src/query.py`): the same index, hybrid search, re-ranking and
 local model (Ollama or LM Studio, from `LLM_MODEL` in `.env`).
 
