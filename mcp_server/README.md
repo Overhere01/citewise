@@ -1,4 +1,4 @@
-# citewise-mcp (prototype)
+# citewise-mcp
 
 An MCP server that lets Claude Desktop, Claude Code or any MCP client ask questions of the PDFs
 indexed in citewise. Answers cite file and page. When the documents don't cover a question, the
