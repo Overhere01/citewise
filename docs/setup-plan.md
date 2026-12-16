@@ -28,6 +28,7 @@ Prices checked 2026-11-24. Licences are listed only where a source confirmed the
 | Streamlit | Chat UI for the demo | $0 | Open source | Required |
 | [GitHub Free](https://docs.github.com/en/get-started/learning-about-github/githubs-plans) | Public repo hosting | $0 | — | Required |
 | VS Code or another editor | Editing | $0 | — | Required (any editor) |
+| [Langflow](https://github.com/langflow-ai/langflow) | Visual, drag-and-drop builder for prototyping RAG flows before coding them | $0 self-hosted | MIT | Optional |
 | [Ollama Pro](https://ollama.com/blog/transparent-pricing) | Larger cloud-hosted models, e.g. a stronger judge for evals | $20/month, includes $60 of monthly usage | — | Optional |
 | Paid LLM API (OpenAI, Anthropic, etc.) | Alternative cloud judge model | Per-token; not priced here | — | Optional |
 
