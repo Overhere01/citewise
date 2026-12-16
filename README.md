@@ -300,6 +300,12 @@ read is invented: staff who check it won't find the answer. Without it, the
 Food Code eval recommended gemma4:e2b for its speed, even though 16% of its
 answers with page references cited pages it never read.
 
+**Checking the grading against people:** [llm-jury](https://github.com/Overhere01/llm-jury)
+grades citewise's `qwen3:8b` answers to these 50 questions with a panel of
+three local models from different families instead of one judge. Their
+disagreements go to a person to review, and it measures how closely the panel
+agrees with hand labels.
+
 ## MCP server
 
 `mcp_server/server.py` serves citewise to MCP clients over stdio. Setup,
