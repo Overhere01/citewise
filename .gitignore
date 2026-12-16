@@ -23,3 +23,6 @@ docs/private/
 
 # Serena (coding agent MCP server) project settings and memories.
 .serena/
+
+# Prompt-injection test runs and their caches, kept local.
+redteam/
