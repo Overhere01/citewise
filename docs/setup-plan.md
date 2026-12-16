@@ -29,6 +29,8 @@ Prices checked 2026-11-24. Licences are listed only where a source confirmed the
 | [GitHub Free](https://docs.github.com/en/get-started/learning-about-github/githubs-plans) | Public repo hosting | $0 | — | Required |
 | VS Code or another editor | Editing | $0 | — | Required (any editor) |
 | [Langflow](https://github.com/langflow-ai/langflow) | Visual, drag-and-drop builder for prototyping RAG flows before coding them | $0 self-hosted | MIT | Optional |
+| [Flowise](https://github.com/FlowiseAI/Flowise) | Visual builder for RAG chatbots and agents (JS/TS), with an embeddable chat widget | $0 self-hosted | Apache 2.0 | Optional |
+| [n8n](https://github.com/n8n-io/n8n) | Workflow automation around the assistant, e.g. re-indexing when a new SOP is uploaded | $0 self-hosted | [Sustainable Use License](https://docs.n8n.io/sustainable-use-license/) (limits commercial use) | Optional |
 | [Ollama Pro](https://ollama.com/blog/transparent-pricing) | Larger cloud-hosted models, e.g. a stronger judge for evals | $20/month, includes $60 of monthly usage | — | Optional |
 | Paid LLM API (OpenAI, Anthropic, etc.) | Alternative cloud judge model | Per-token; not priced here | — | Optional |
 
