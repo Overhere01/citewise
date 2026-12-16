@@ -20,3 +20,6 @@ eval/runs-*/
 
 # Private notes and documents kept beside the docs but never committed.
 docs/private/
+
+# Serena (coding agent MCP server) project settings and memories.
+.serena/
