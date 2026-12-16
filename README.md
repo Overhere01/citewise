@@ -159,6 +159,19 @@ sample, `data/removed/` and `eval/uploads/`.
 `uv run python src/ingest.py` again. Add `--reparse` if you replace a PDF with a
 new version under the same name.
 
+**Saving a web page as Markdown:** `src/crawl.py` loads a page with
+[Crawl4AI](https://github.com/unclecode/crawl4ai) in a headless browser and
+saves its main text, without menus, footers or cookie banners:
+
+```bash
+uv run python src/crawl.py https://example.com/some-article             # to data/raw/some-article.md
+uv run python src/crawl.py https://example.com/some-article -o page.md  # to a file you name
+uv run python src/crawl.py https://example.com/some-article --full      # the whole page, unfiltered
+```
+
+The file starts with the source URL, page title and crawl date. Web pages
+aren't indexed yet: `ingest.py` reads only PDFs.
+
 ## Configuration
 
 Settings live in `.env` (copy `.env.example`):
@@ -328,6 +341,7 @@ one. The median answer took 4.0 s in local mode and 2.0 s in excerpts mode.
 │   ├── ingest.py           # parse, chunk, embed, store
 │   ├── query.py            # hybrid search, re-rank, answer with citations
 │   ├── lmstudio.py         # answer models served by LM Studio
+│   ├── crawl.py            # save a web page as Markdown (Crawl4AI)
 │   └── jobs.py             # background jobs: start, pause, resume, stop
 ├── mcp_server/             # MCP server (see mcp_server/README.md)
 ├── eval/run_eval.py        # RAGAS scoring and run comparison
