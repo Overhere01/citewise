@@ -182,6 +182,35 @@ uv pip install --python ~/.venvs/cv/bin/python \
 
 This should print the OpenCV version and `True` (PyTorch can use the GPU).
 
+**Vision model: Gemma 4 31B in LM Studio**
+
+`google/gemma-4-31b` in LM Studio reads images as well as text. The installed build is `lmstudio-community/gemma-4-31B-it-MLX-4bit`: 31B parameters, 18 GB on disk, running on Apple's MLX. LM Studio lists it with `"vision": true`, and a test on Dec 17, 2026 described a generated image correctly (shapes, colours, positions and the text in it) in about 14 seconds once loaded.
+
+Start the server and load the model (about 17 GB of memory):
+
+```bash
+lms server start
+lms load google/gemma-4-31b --yes
+```
+
+On this Mac the server runs on port **1235**, not LM Studio's default of 1234. Send an image through its OpenAI-compatible API as a base64 data URL:
+
+```bash
+IMG=$(base64 -i photo.png)
+curl -s http://localhost:1235/v1/chat/completions -H "Content-Type: application/json" -d @- <<EOF
+{"model": "google/gemma-4-31b", "messages": [{"role": "user", "content": [
+  {"type": "text", "text": "Describe this image."},
+  {"type": "image_url", "image_url": {"url": "data:image/png;base64,$IMG"}}]}]}
+EOF
+```
+
+Free the memory when you're done:
+
+```bash
+lms unload google/gemma-4-31b
+lms server stop
+```
+
 ## Verification checklist
 
 - [ ] `brew doctor` reports no blocking errors
