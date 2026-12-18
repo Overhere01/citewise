@@ -125,6 +125,63 @@ CHROMA_PATH=./chroma_db
 
 **Add to `.gitignore`:** `.env`, `chroma_db/`, `.venv/`.
 
+## Optional: computer vision environment
+
+Added Dec 17, 2026. SOP Assistant doesn't need this. It's a shared Python environment for computer vision experiments, scripts and notebooks, kept outside any one project.
+
+**How it's organised**
+
+- **Shared venv at `~/.venvs/cv`** (Python 3.12) for experiments and one-off scripts. Python 3.12 because PyTorch, TensorFlow, ONNX Runtime and MLX had no builds for Homebrew's Python 3.15 when this was set up.
+- **Per-project dependencies with `uv add`**, once a project actually imports a library. uv reuses packages it has already downloaded, so this is quick even for PyTorch.
+
+**Set it up**
+
+```bash
+uv venv --python 3.12 ~/.venvs/cv
+uv pip install --python ~/.venvs/cv/bin/python \
+    opencv-python torch torchvision ultralytics scikit-image transformers \
+    opencv-contrib-python timm kornia albumentations mediapipe easyocr \
+    pytesseract rapidocr-onnxruntime python-doctr onnxruntime coremltools \
+    mlx mlx-vlm open3d trimesh supervision rembg insightface deepface \
+    paddleocr paddlepaddle tensorflow "pyvips[binary]" av moviepy docling
+brew install libusb tesseract tesseract-lang
+```
+
+`libusb` is needed for open3d to import. `tesseract` is the OCR program that pytesseract calls, and `tesseract-lang` adds 160 or so languages on top of English (686 MB).
+
+**Shortcut:** `~/.zshrc` has `alias cv-venv='source ~/.venvs/cv/bin/activate'`. Run `cv-venv` to switch to it and `deactivate` to leave it. In an editor or Jupyter, choose `~/.venvs/cv/bin/python` as the interpreter.
+
+**What's in it**
+
+| Area | Libraries |
+| --- | --- |
+| Image processing | OpenCV (with contrib modules), scikit-image, Pillow, pyvips |
+| Deep learning | PyTorch and torchvision (GPU via Metal), TensorFlow, transformers, timm, kornia, ONNX Runtime |
+| Apple-native | MLX, mlx-vlm, coremltools |
+| Detection and segmentation | ultralytics (YOLO), supervision, rembg |
+| OCR and documents | Tesseract via pytesseract, EasyOCR, RapidOCR, docTR, PaddleOCR, Docling |
+| Faces and poses | MediaPipe, InsightFace, DeepFace |
+| 3D | open3d, trimesh |
+| Video | PyAV, moviepy, ffmpeg (Homebrew) |
+| Augmentation | albumentations |
+
+About 4.4 GB. Not included because they had no ready-made Apple Silicon builds: sam2, dlib, face-recognition and decord.
+
+**OpenCV conflict:** different libraries ask for four different OpenCV packages, which all write to the same `cv2` folder. If `cv2` is missing functions after an install, reinstall the full build so its files win:
+
+```bash
+uv pip install --python ~/.venvs/cv/bin/python \
+    --reinstall-package opencv-contrib-python opencv-contrib-python
+```
+
+**Check it works**
+
+```bash
+~/.venvs/cv/bin/python -c "import cv2, torch; print(cv2.__version__, torch.backends.mps.is_available())"
+```
+
+This should print the OpenCV version and `True` (PyTorch can use the GPU).
+
 ## Verification checklist
 
 - [ ] `brew doctor` reports no blocking errors
