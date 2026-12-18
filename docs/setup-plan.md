@@ -211,6 +211,35 @@ lms unload google/gemma-4-31b
 lms server stop
 ```
 
+**Vision models in Ollama**
+
+Six installed Ollama models read images; `ollama show <model>` lists `vision` under Capabilities for each. On Dec 17, 2026 each was sent the same generated image (a red circle on the left, a blue square on the right, and the text "CV TEST 42") and asked to describe it. Times include loading the model.
+
+| Model | Size | Parameters | Result | Time |
+| --- | --- | --- | --- | --- |
+| `qwen4:latest` | 35 GB | 56.8B (mixture of experts) | Correct | 10 s |
+| `gemma3:27b` | 17 GB | 27B | Shapes and text correct; added a black border that isn't there | 9 s |
+| `judge-gemma3-27b:ctx16k` | 17 GB | 27B | Same as `gemma3:27b` | 8 s |
+| `mistral-small3.2:latest` | 15 GB | 24B | Correct, including the text's position | 7 s |
+| `mistral-small3.2:ctx16k` | 15 GB | 24B | Same as `mistral-small3.2:latest` | 5 s |
+| `gemma4:e2b` | 7.5 GB | 5.2B | Text correct; called the circle a square | 3 s |
+
+`judge-gemma3-27b:ctx16k` and `mistral-small3.2:ctx16k` are local variants of the models above them, with the same weights and the context window set to 16,384 tokens (`PARAMETER num_ctx 16384`). `judge-gemma3-27b:ctx16k` is the evaluation grader. For image questions, `mistral-small3.2` was the most accurate for its size; `gemma4:e2b` is fast but misses details.
+
+Ask about an image from the command line by putting its path in the prompt:
+
+```bash
+ollama run mistral-small3.2 "Describe this image: ./photo.png"
+```
+
+Or through the API (port 11434), with the image as base64:
+
+```bash
+curl -s http://localhost:11434/api/chat -d "{\"model\": \"mistral-small3.2\", \"stream\": false,
+  \"messages\": [{\"role\": \"user\", \"content\": \"Describe this image.\",
+  \"images\": [\"$(base64 -i photo.png)\"]}]}"
+```
+
 ## Verification checklist
 
 - [ ] `brew doctor` reports no blocking errors
