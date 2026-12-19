@@ -6,6 +6,28 @@
       "runtimeExecutable": "/opt/homebrew/bin/uv",
       "runtimeArgs": ["run", "streamlit", "run", "app.py", "--server.headless", "true", "--server.port", "8501"],
       "port": 8501
+    },
+    {
+      "name": "nutrition-label-checker",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "/Users/daviddarrellnesbitt/Desktop/PROJECTS/nutrition-label-checker",
+        "run",
+        "app"
+      ],
+      "port": 5173
+    },
+    {
+      "name": "nutrition-label-checker-phone",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "/Users/daviddarrellnesbitt/Desktop/PROJECTS/nutrition-label-checker",
+        "run",
+        "app:phone"
+      ],
+      "port": 5173
     }
   ]
 }
