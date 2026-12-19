@@ -28,6 +28,18 @@
         "app:phone"
       ],
       "port": 5173
+    },
+    {
+      "name": "nutrition-label-checker-pages",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "/Users/daviddarrellnesbitt/Desktop/PROJECTS/nutrition-label-checker",
+        "run",
+        "preview:pages"
+      ],
+      "port": 4173,
+      "url": "http://localhost:4173"
     }
   ]
 }
