@@ -114,9 +114,14 @@ export function Pipeline() {
               <Head parts={pipeline.heading} />
             </h2>
           </div>
-          <p className="font-mono text-label text-paper/60 uppercase" aria-live="off">
-            In play <span ref={countRef} className="text-white tabular-nums">{hero.pages}</span> <span ref={unitRef}>pages</span>
-          </p>
+          <div className="flex flex-col gap-2 md:items-end">
+            <a href={pipeline.lesson.href} className="font-mono text-label text-mark uppercase underline decoration-mark/40 underline-offset-4 transition-colors hover:text-white hover:decoration-white">
+              {pipeline.lesson.label} →
+            </a>
+            <p className="font-mono text-label text-paper/60 uppercase" aria-live="off">
+              In play <span ref={countRef} className="text-white tabular-nums">{hero.pages}</span> <span ref={unitRef}>pages</span>
+            </p>
+          </div>
         </div>
 
         <div className="relative flex min-h-0 flex-1 items-center">

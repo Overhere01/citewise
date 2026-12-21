@@ -76,6 +76,7 @@ export const answers = {
 export const pipeline = {
   eyebrow: 'How it finds the page',
   heading: ['727 pages to one ', 'citation', '.'] as const,
+  lesson: {label: 'Step through a real search', href: '/how-citewise-works.html'},
   legs: [
     {
       step: 'Search',
