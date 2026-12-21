@@ -1,0 +1,7 @@
+Opening text of selected pages from chroma_db/pages.json (Citewise's page text for the FDA Food Code index, written by src/ingest.py), extracted 2026-12-21.
+page 91: ## 3-401 Cooking ## 3-401.11 Raw Animal Foods. - (A) Except as specified under ¶ (B) and in ¶¶ (C) and (D) of this section, raw animal *FOODS such as *EGGS, *FI
+page 194: - (A) Securing a confidential medical history of the *FOOD EMPLOYEE or *CONDITIONAL EMPLOYEE suspected of transmitting disease or making other investigations as
+page 195: ## Index Note: Index page numbers starting on page 167 are annex references. ## Access allowed at reasonable times after due notice, 162 court petition for, 181
+page 246: This page is intentionally left blank.
+page 247: ## Annex 1. Compliance and Enforcement Parts: 1. PURPOSE 2. EXPLANATION 3. PRINCIPLE 4. RECOMMENDATION 5. PARTS ## 1. PURPOSE The purpose of this Annex is to se
+page 265: ## Annex 2. References Parts: 1. United States Code and Code of Federal Regulations 2. Bibliography 3. Supporting Documents 4. Food Defense Guidance from Farm t

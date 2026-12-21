@@ -1,0 +1,4 @@
+Citewise index (chroma_db, collection sop_docs), excerpts per document, counted 2026-12-21 at git c4473d3
+total excerpts: 1302
+fda-food-code-2026.pdf: 1259
+4 other PDFs (names withheld): 43
