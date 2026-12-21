@@ -22,13 +22,13 @@
   ],
   "shotSha256s": {
     "step0-light.png": "08e8914099fa319a704b449b17bb7bff1fcb4022691c27402ca15e9e4c9a1757",
-    "step0-dark.png": "a29a013e314071ca495b85438c45daff6e2c640b536fd70507cdce6b07a8eaf2",
-    "mid-focus.png": "1ee22253949f1606da338fc986c751f65fb8167c6c9ecbd7f16fe6517517f093",
-    "final-step.png": "343b83fbf6be042c59e63508cc0e4d49e5f580c007386f86145daf6e74b57b2b"
+    "step0-dark.png": "8313b743b54edbdeab4b233441355d771daa34a18352fee7abf06ff0bf0977b6",
+    "mid-focus.png": "15d0e08582fc68cf94da63266a003ca788175eead866e37628f248327140564b",
+    "final-step.png": "ba80bc4ad47c803a5c915aa6cc3074fdffa56cd14d365c7e8093036f8e019c78"
   },
-  "htmlSha256": "f8c99959df6111309cacef681f3ecda8a2f2fdcf981614cfaf6ec8875e372d4c",
+  "htmlSha256": "ab14ec97d4298b9368508e318ed74b070adc2292b5a5a5bfd4649f1ffabab936",
   "file": "/Users/daviddarrellnesbitt/Desktop/PROJECTS/sop-assistant/explainer/how-citewise-works/dist/how-citewise-works.html",
   "steps": 7,
   "variants": 3,
-  "timestamp": "2026-12-21T23:46:33.956Z"
+  "timestamp": "2026-12-21T23:50:47.957Z"
 }

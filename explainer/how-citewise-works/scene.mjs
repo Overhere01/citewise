@@ -37,13 +37,13 @@ const DESK = {
   content: { x0: 20, x1: 1100, y0: 52, y1: 560 },
 };
 const PHONE = {
-  question: { x: 24, y: 20, w: 296, h: 84 },
-  index: { x: 340, y: 20, w: 296, h: 84 },
-  stripX: 24, vecY: 162, kwY: 254, rrY: 346,
-  trackX: 24, trackY: 470, railW: 612, railLabelY: 432,
-  answer: { x: 250, y: 612, w: 160, h: 92 },
-  pipeAns: { from: [330, 574], to: [330, 606] },
-  content: { x0: 4, x1: 656, y0: 0, y1: 712 },
+  question: { x: 24, y: 8, w: 296, h: 64 },
+  index: { x: 340, y: 8, w: 296, h: 64 },
+  stripX: 24, vecY: 112, kwY: 196, rrY: 280,
+  trackX: 24, trackY: 390, railW: 612, railLabelY: 356, slotH: 66,
+  answer: { x: 255, y: 522, w: 150, h: 78 },
+  pipeAns: { from: [330, 486], to: [330, 516] },
+  content: { x0: 4, x1: 656, y0: -4, y1: 604 },
 };
 
 const ANNEX_FROM = 195; // first supplementary page: the index (195-246), then the annexes (247 on)
@@ -102,8 +102,12 @@ export function mount(canvas, ctx = {}) {
       " .sd-challenge { padding: 9px 12px; width: calc(100vw - 24px); }" +
       " .sd-challenge-prompt { font-size: 13px; line-height: 1.35; }" +
       " .sd-challenge-status { font-size: 11px; margin-top: 3px; }" +
+      // The "use the presets" hint is dropped until the challenge is solved; the success line still shows.
+      " .sd-challenge:not([data-verified='true']) .sd-challenge-status { display: none; }" +
       " .sd-subtitle { padding: 8px 12px; }" +
-      " .sd-subtitle-text { font-size: 12.5px; line-height: 1.4; max-height: 24vh; overflow-y: auto; display: block; }" +
+      " .sd-subtitle-text { font-size: 12.5px; line-height: 1.4; max-height: 7em; overflow-y: auto; display: block; }" +
+      // While more caption is hidden below, fade the last line so it reads as scrollable.
+      " .sd-subtitle-text.cw-more { -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }" +
       "}";
     doc.head.appendChild(st);
   }
@@ -224,7 +228,7 @@ export function mount(canvas, ctx = {}) {
         state: r.page === followed ? "active" : "idle",
         accent: r.page === followed ? (rule ? "teal" : "orange") : null,
       })),
-      slotW, slotH: 78, gap,
+      slotW, slotH: L.slotH ?? 78, gap,
       leftTick: phone ? "" : "|← best", rightTick: "",
       evictEdge: false, showLinks: false,
       group: "pages",
@@ -285,7 +289,12 @@ export function mount(canvas, ctx = {}) {
       sync(sim);
       // Chrome moves without a resize (the challenge card appears, the caption wraps): re-check 4x a second.
       fitClock += safeDt;
-      if (fitClock > 0.25) { fitClock = 0; applyCamera(false); }
+      if (fitClock > 0.25) {
+        fitClock = 0;
+        applyCamera(false);
+        const cap = doc.querySelector(".sd-subtitle-text");
+        if (cap) cap.classList.toggle("cw-more", cap.scrollHeight - cap.scrollTop - cap.clientHeight > 2);
+      }
       stage.render(safeDt);
       liftDarkFade();
     },
