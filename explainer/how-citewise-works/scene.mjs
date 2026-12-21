@@ -25,6 +25,27 @@ const CAMERA_PRESETS = {
   pages: { x: 600, y: 390, zoom: 1.04 },
 };
 
+// Two layouts share one scene. DESK is the wide instrument checked at 1280 and 1440; PHONE restacks the
+// same parts top to bottom for portrait phones, so the diagram can fill the narrow band between the chrome.
+const DESK = {
+  question: { x: LEFT_X, y: 176, w: 176, h: 90 },
+  index: { x: LEFT_X, y: 336, w: 176, h: 90 },
+  stripX: COL_X, vecY: 80, kwY: 176, rrY: 288,
+  trackX: COL_X, trackY: 420, railW: RAIL_W, railLabelY: null,
+  answer: { x: 962, y: 408, w: 130, h: 104 },
+  pipeAns: { from: [COL_X + RAIL_W + 8, 460], to: [956, 460] },
+  content: { x0: 20, x1: 1100, y0: 52, y1: 560 },
+};
+const PHONE = {
+  question: { x: 24, y: 20, w: 296, h: 84 },
+  index: { x: 340, y: 20, w: 296, h: 84 },
+  stripX: 24, vecY: 162, kwY: 254, rrY: 346,
+  trackX: 24, trackY: 470, railW: 612, railLabelY: 432,
+  answer: { x: 250, y: 612, w: 160, h: 92 },
+  pipeAns: { from: [330, 574], to: [330, 606] },
+  content: { x0: 4, x1: 656, y0: 0, y1: 712 },
+};
+
 const ANNEX_FROM = 195; // first supplementary page: the index (195-246), then the annexes (247 on)
 
 export function mount(canvas, ctx = {}) {
@@ -59,7 +80,10 @@ export function mount(canvas, ctx = {}) {
   // and the dock) can cover the centred diagram. Fit the diagram's content box into the free band between
   // them instead. Wider screens keep the plain step cameras, which were checked at 1280 and 1440.
   const NARROW = 1024;
-  const CONTENT = { x0: 20, x1: 1100, y0: 52, y1: 560 }; // world box holding every strip, node and label
+  const isPhone = () => {
+    const r = canvas.getBoundingClientRect();
+    return r.width > 0 && r.width < 600 && r.height > r.width;
+  };
   let stepCam = { preset: "overview", zoom: undefined };
   let fitKey = "";
   let fitClock = 0;
@@ -71,7 +95,16 @@ export function mount(canvas, ctx = {}) {
     st.id = "cw-header-fix";
     st.textContent = "@media (min-width: 701px) and (max-width: 920px) {" +
       " .sd-top { grid-template-columns: 1fr; }" +
-      " .sd-right { justify-self: stretch; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; } }";
+      " .sd-right { justify-self: stretch; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; } }" +
+      // Phones: a tighter challenge card and caption leave the restacked diagram more height.
+      // A long caption scrolls inside its box instead of growing past a third of the screen.
+      "@media (max-width: 599px) {" +
+      " .sd-challenge { padding: 9px 12px; width: calc(100vw - 24px); }" +
+      " .sd-challenge-prompt { font-size: 13px; line-height: 1.35; }" +
+      " .sd-challenge-status { font-size: 11px; margin-top: 3px; }" +
+      " .sd-subtitle { padding: 8px 12px; }" +
+      " .sd-subtitle-text { font-size: 12.5px; line-height: 1.4; max-height: 24vh; overflow-y: auto; display: block; }" +
+      "}";
     doc.head.appendChild(st);
   }
   function shown(el) {
@@ -95,6 +128,7 @@ export function mount(canvas, ctx = {}) {
     }
     const avail = bottom - top;
     if (avail < 80) return null;
+    const CONTENT = (isPhone() ? PHONE : DESK).content; // world box holding every strip, node and label
     const cw = CONTENT.x1 - CONTENT.x0, ch = CONTENT.y1 - CONTENT.y0;
     const base = Math.min(vw / W, vh / H);
     const scale = Math.min((vw - 16) / cw, avail / ch);
@@ -123,9 +157,11 @@ export function mount(canvas, ctx = {}) {
     const rr = sim.rerankPages || [];
     const followed = rule ?? rr[0] ?? null; // the page the thread follows
     const ids = new Set(["question", "index", "vector", "bm25", "rerank", "pages", "answer"]);
+    const phone = isPhone();
+    const L = phone ? PHONE : DESK;
 
     stage.stageNode("question", {
-      x: LEFT_X, y: 176, w: 176, h: 90,
+      ...L.question,
       value: "Question",
       sublabel: sim.short ? `“${sim.short}”` : "",
       state: st === 0 ? "active" : "idle",
@@ -133,7 +169,7 @@ export function mount(canvas, ctx = {}) {
       group: "question",
     });
     stage.stageNode("index", {
-      x: LEFT_X, y: 336, w: 176, h: 90,
+      ...L.index,
       value: "727 pages",
       sublabel: "1259 excerpts",
       state: "idle",
@@ -151,26 +187,35 @@ export function mount(canvas, ctx = {}) {
       }));
 
     stage.strip("vector", {
-      x: COL_X, y: 80, eyebrow: "MEANING SEARCH · TOP 10 OF 20",
+      x: L.stripX, y: L.vecY, eyebrow: "MEANING SEARCH · TOP 10 OF 20",
       items: stripItems("vec", sim.vectorPages || [], false),
       itemW: STRIP_ITEM, itemH: 40, gap: STRIP_GAP, group: "vector",
     });
     stage.strip("bm25", {
-      x: COL_X, y: 176, eyebrow: "KEYWORD SEARCH · TOP 10 OF 20",
+      x: L.stripX, y: L.kwY, eyebrow: "KEYWORD SEARCH · TOP 10 OF 20",
       items: stripItems("kw", sim.bm25Pages || [], false),
       itemW: STRIP_ITEM, itemH: 40, gap: STRIP_GAP, group: "bm25",
     });
     stage.strip("rerank", {
-      x: COL_X, y: 288, eyebrow: "RE-RANKED · TOP 10 OF 20",
+      x: L.stripX, y: L.rrY, eyebrow: "RE-RANKED · TOP 10 OF 20",
       items: stripItems("rr", rr, st >= 3 && downweight),
       itemW: STRIP_ITEM, itemH: 40, gap: STRIP_GAP, group: "rerank",
     });
 
     const gap = k > 8 ? 8 : 12;
-    const slotW = Math.min(96, Math.floor((RAIL_W - (k - 1) * gap) / k));
+    const slotW = Math.min(96, Math.floor((L.railW - (k - 1) * gap) / k));
+    // The engine draws a track's label to its left; on phones there is no room, so an empty strip
+    // carries the label above the row instead.
+    if (L.railLabelY != null) {
+      stage.strip("pages_label", {
+        x: L.trackX, y: L.railLabelY, eyebrow: "WHOLE PAGES THE MODEL READS · BEST FIRST",
+        items: [], itemW: STRIP_ITEM, itemH: 1, gap: STRIP_GAP, group: "pages",
+      });
+      ids.add("pages_label");
+    }
     stage.track("pages", {
-      x: COL_X, y: 420,
-      eyebrow: "WHOLE PAGES THE MODEL READS",
+      x: L.trackX, y: L.trackY,
+      eyebrow: phone ? "" : "WHOLE PAGES THE MODEL READS",
       slots: k,
       tiles: read.map((r) => ({
         id: `pg_${r.page}`,
@@ -180,7 +225,7 @@ export function mount(canvas, ctx = {}) {
         accent: r.page === followed ? (rule ? "teal" : "orange") : null,
       })),
       slotW, slotH: 78, gap,
-      leftTick: "|← best", rightTick: "",
+      leftTick: phone ? "" : "|← best", rightTick: "",
       evictEdge: false, showLinks: false,
       group: "pages",
     });
@@ -193,7 +238,7 @@ export function mount(canvas, ctx = {}) {
       else { value = (sim.cites || []).map((p) => `p. ${p}`).join(", "); sub = "cited"; }
     }
     stage.stageNode("answer", {
-      x: 962, y: 408, w: 130, h: 104,
+      ...L.answer,
       value,
       sublabel: sub,
       state: st >= 4 ? "active" : "muted",
@@ -202,10 +247,14 @@ export function mount(canvas, ctx = {}) {
     });
 
     // Conduits: question into both searches, rail into the answer.
-    stage.flowPipe("pipe_vec", { from: [LEFT_X + 176, 206], to: [COL_X - 6, 100], active: st === 1, accent: "cobalt", arrowhead: true, group: "pipes" });
-    stage.flowPipe("pipe_kw", { from: [LEFT_X + 176, 234], to: [COL_X - 6, 196], active: st === 1, accent: "cobalt", arrowhead: true, group: "pipes" });
-    stage.flowPipe("pipe_ans", { from: [COL_X + RAIL_W + 8, 460], to: [956, 460], active: st >= 4, accent: sim.refused ? "orange" : "teal", arrowhead: true, group: "answer" });
-    ids.add("pipe_vec"); ids.add("pipe_kw"); ids.add("pipe_ans");
+    // On phones the question sits directly above the searches, so the two input pipes are left out.
+    if (!phone) {
+      stage.flowPipe("pipe_vec", { from: [LEFT_X + 176, 206], to: [COL_X - 6, 100], active: st === 1, accent: "cobalt", arrowhead: true, group: "pipes" });
+      stage.flowPipe("pipe_kw", { from: [LEFT_X + 176, 234], to: [COL_X - 6, 196], active: st === 1, accent: "cobalt", arrowhead: true, group: "pipes" });
+      ids.add("pipe_vec"); ids.add("pipe_kw");
+    }
+    stage.flowPipe("pipe_ans", { ...L.pipeAns, active: st >= 4, accent: sim.refused ? "orange" : "teal", arrowhead: true, group: "answer" });
+    ids.add("pipe_ans");
 
     // The followed page's thread: re-rank -> rail. (Search -> re-rank is shown by the teal tile in
     // each strip, not a line, so no thread crosses the keyword row.)
@@ -227,7 +276,10 @@ export function mount(canvas, ctx = {}) {
     resetCamera() { fitKey = ""; if (fitCamera()) applyCamera(true); else stage.resetCamera(); },
     setTheme(t) { theme = t === "dark" ? "dark" : "light"; stage.setTheme(theme); },
     resize() { stage.resize(); applyCamera(false); },
-    getCalloutPos(id) { return stage.projectAnchor(id); },
+    // Phones: step labels sit a fixed ~80px above their anchor, more than the gap between the packed phone
+    // rows, so they would cover the row above. Report no anchor and the page skips them; each label repeats
+    // the caption, and the highlighted tile still marks the spot.
+    getCalloutPos(id) { return isPhone() ? null : stage.projectAnchor(id); },
     update(dt, sim = {}) {
       const safeDt = Number.isFinite(dt) ? Math.max(0, Math.min(dt, 0.1)) : 0.016;
       sync(sim);

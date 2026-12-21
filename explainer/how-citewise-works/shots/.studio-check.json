@@ -21,14 +21,14 @@
     }
   ],
   "shotSha256s": {
-    "step0-light.png": "d38e0bc102ea4343bd6d668e6fa4fd0d37402c59db8b786dafaf8ffcc9cbdf9c",
-    "step0-dark.png": "52ae48a12c61e3e89df0ee7514851715c5eb26bd97bf3248e966dbbf8bd9d3d1",
-    "mid-focus.png": "cf0e531c8a1ad51e8d8bbde82d30d4f001a211b0514581935b73f52172d83dd2",
-    "final-step.png": "5f6664fa9871cbbec4697c165fb19114224841f5759776b63bfee8645ed03247"
+    "step0-light.png": "08e8914099fa319a704b449b17bb7bff1fcb4022691c27402ca15e9e4c9a1757",
+    "step0-dark.png": "a29a013e314071ca495b85438c45daff6e2c640b536fd70507cdce6b07a8eaf2",
+    "mid-focus.png": "1ee22253949f1606da338fc986c751f65fb8167c6c9ecbd7f16fe6517517f093",
+    "final-step.png": "343b83fbf6be042c59e63508cc0e4d49e5f580c007386f86145daf6e74b57b2b"
   },
-  "htmlSha256": "3f1e85f4ee5ef77d77d660c9e49726040b2a9c03510e887f8d79d8c55bbb4121",
+  "htmlSha256": "f8c99959df6111309cacef681f3ecda8a2f2fdcf981614cfaf6ec8875e372d4c",
   "file": "/Users/daviddarrellnesbitt/Desktop/PROJECTS/sop-assistant/explainer/how-citewise-works/dist/how-citewise-works.html",
   "steps": 7,
   "variants": 3,
-  "timestamp": "2026-12-21T23:38:38.608Z"
+  "timestamp": "2026-12-21T23:46:33.956Z"
 }
