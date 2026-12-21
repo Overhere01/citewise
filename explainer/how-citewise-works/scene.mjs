@@ -55,6 +55,65 @@ export function mount(canvas, ctx = {}) {
     }
   }
 
+  // Narrow screens (under 1024px wide): the page's fixed chrome (top bar, the challenge card, the caption
+  // and the dock) can cover the centred diagram. Fit the diagram's content box into the free band between
+  // them instead. Wider screens keep the plain step cameras, which were checked at 1280 and 1440.
+  const NARROW = 1024;
+  const CONTENT = { x0: 20, x1: 1100, y0: 52, y1: 560 }; // world box holding every strip, node and label
+  let stepCam = { preset: "overview", zoom: undefined };
+  let fitKey = "";
+  let fitClock = 0;
+  const doc = canvas.ownerDocument || document;
+  // Tablet widths (701-920px): the engine's header puts the title and the long readout bar side by side,
+  // which squeezes the title onto five lines. Stack them instead; the challenge card reads the header's height.
+  if (!doc.getElementById("cw-header-fix")) {
+    const st = doc.createElement("style");
+    st.id = "cw-header-fix";
+    st.textContent = "@media (min-width: 701px) and (max-width: 920px) {" +
+      " .sd-top { grid-template-columns: 1fr; }" +
+      " .sd-right { justify-self: stretch; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; } }";
+    doc.head.appendChild(st);
+  }
+  function shown(el) {
+    if (!el || el.hidden) return null;
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 ? r : null;
+  }
+  function fitCamera() {
+    const box = canvas.getBoundingClientRect();
+    const vw = box.width, vh = box.height;
+    if (!(vw > 0 && vh > 0) || vw >= NARROW) return null;
+    let top = box.top + 8;
+    for (const sel of [".sd-top", ".sd-challenge"]) {
+      const r = shown(doc.querySelector(sel));
+      if (r) top = Math.max(top, r.bottom + 10);
+    }
+    let bottom = box.bottom - 8;
+    for (const sel of [".sd-subtitle-wrap", ".sd-tune", ".sd-dock"]) {
+      const r = shown(doc.querySelector(sel));
+      if (r && r.top > top) bottom = Math.min(bottom, r.top - 10);
+    }
+    const avail = bottom - top;
+    if (avail < 80) return null;
+    const cw = CONTENT.x1 - CONTENT.x0, ch = CONTENT.y1 - CONTENT.y0;
+    const base = Math.min(vw / W, vh / H);
+    const scale = Math.min((vw - 16) / cw, avail / ch);
+    const mid = (top + bottom) / 2 - box.top;
+    return {
+      x: (CONTENT.x0 + CONTENT.x1) / 2,
+      y: (CONTENT.y0 + CONTENT.y1) / 2 - (mid - vh / 2) / scale,
+      zoom: scale / base,
+    };
+  }
+  function applyCamera(force) {
+    const fit = fitCamera();
+    const key = fit ? `${fit.x.toFixed(1)},${fit.y.toFixed(1)},${fit.zoom.toFixed(3)}` : `step:${stepCam.preset}:${stepCam.zoom}`;
+    if (!force && key === fitKey) return;
+    fitKey = key;
+    if (fit) stage.goToCamera({ x: fit.x, y: fit.y, zoom: fit.zoom });
+    else stage.goToCamera(stepCam.preset, stepCam.zoom);
+  }
+
   function sync(sim = {}) {
     const st = Number(sim.stage ?? 0);
     const rule = sim.rulePage ?? null;
@@ -164,14 +223,17 @@ export function mount(canvas, ctx = {}) {
     getCameraPresets() { return stage.getCameraPresets(); },
     setFocus(ids, accents) { stage.setFocus(ids ?? null, accents || undefined); },
     setReveal(ids) { stage.setReveal(ids ?? null); },
-    setCamera(preset, zoom) { stage.goToCamera(preset || "overview", zoom); },
-    resetCamera() { stage.resetCamera(); },
+    setCamera(preset, zoom) { stepCam = { preset: preset || "overview", zoom }; applyCamera(true); },
+    resetCamera() { fitKey = ""; if (fitCamera()) applyCamera(true); else stage.resetCamera(); },
     setTheme(t) { theme = t === "dark" ? "dark" : "light"; stage.setTheme(theme); },
-    resize() { stage.resize(); },
+    resize() { stage.resize(); applyCamera(false); },
     getCalloutPos(id) { return stage.projectAnchor(id); },
     update(dt, sim = {}) {
       const safeDt = Number.isFinite(dt) ? Math.max(0, Math.min(dt, 0.1)) : 0.016;
       sync(sim);
+      // Chrome moves without a resize (the challenge card appears, the caption wraps): re-check 4x a second.
+      fitClock += safeDt;
+      if (fitClock > 0.25) { fitClock = 0; applyCamera(false); }
       stage.render(safeDt);
       liftDarkFade();
     },
