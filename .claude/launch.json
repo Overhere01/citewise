@@ -4,7 +4,16 @@
     {
       "name": "sop-assistant",
       "runtimeExecutable": "/opt/homebrew/bin/uv",
-      "runtimeArgs": ["run", "streamlit", "run", "app.py", "--server.headless", "true", "--server.port", "8501"],
+      "runtimeArgs": [
+        "run",
+        "streamlit",
+        "run",
+        "app.py",
+        "--server.headless",
+        "true",
+        "--server.port",
+        "8501"
+      ],
       "port": 8501
     },
     {
@@ -40,6 +49,17 @@
       ],
       "port": 4173,
       "url": "http://localhost:4173"
+    },
+    {
+      "name": "citewise-site",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "/Users/daviddarrellnesbitt/Desktop/PROJECTS/sop-assistant/site",
+        "run",
+        "dev"
+      ],
+      "port": 3006
     }
   ]
 }
