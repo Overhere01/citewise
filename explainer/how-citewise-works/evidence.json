@@ -1,0 +1,975 @@
+{
+ "version": 2,
+ "sources": [
+  {
+   "id": "query-py",
+   "title": "Citewise · src/query.py",
+   "location": "Constants, PageExpander, _retrieval() and QA_PROMPT",
+   "revision": "git c4473d3",
+   "sha256": "1e2de5d13ca122f4785f2624c676f38de782f45f1c1b03cbeaea732b052cc004"
+  },
+  {
+   "id": "ingest-py",
+   "title": "Citewise · src/ingest.py",
+   "location": "CHUNK_SIZE and page_documents()",
+   "revision": "git c4473d3",
+   "sha256": "a499d486804ba9da3ca340eb3700e65e0d2659d9bddc147b57d17f519c9811b6"
+  },
+  {
+   "id": "settings-py",
+   "title": "Citewise · src/settings.py",
+   "location": "LLM_MODEL and RERANK_MODEL defaults",
+   "revision": "git c4473d3",
+   "sha256": "edb3356ca0b7770317ff4e746a8a36e7fa872de92662c7374bcaf2ab0b0826f0"
+  },
+  {
+   "id": "readme",
+   "title": "Citewise · README.md",
+   "location": "Test corpus and example answer",
+   "revision": "git c4473d3",
+   "sha256": "a1e8b1f984af3688f20b4588e3e1f02e8028e63539872a81d4c2244813cec8c2"
+  },
+  {
+   "id": "eval-run",
+   "title": "Citewise eval run 13 Dec 2026, qwen3:8b (extract)",
+   "location": "eval/runs-foodcode-questions/20261213-174017_qwen3_8b.json: run settings and the chicken and minimum-wage results",
+   "revision": "git c4473d3",
+   "sha256": "b262ca17f96a6e2882e8bc681a7e80db147ad7c5cb2b4257dd049ccddb47fe19"
+  },
+  {
+   "id": "trace",
+   "title": "Citewise retrieval trace, 21 Dec 2026",
+   "location": "Output of src/query.py _retrieval() stages for the three questions, recorded for this lesson",
+   "revision": "git c4473d3, recorded 2026-12-21",
+   "sha256": "6f428c002572c205413d25bc7cd9983aef02bd95a84c2a16178a9eb4c58b3695"
+  },
+  {
+   "id": "pages",
+   "title": "Citewise page text for the Food Code (extract)",
+   "location": "chroma_db/pages.json, opening text of pages 91, 194, 195, 246, 247 and 265",
+   "revision": "git c4473d3, index of 2026-12-21",
+   "sha256": "0b23e6889021dadec2dcdb8c1e89f296561205f9f7aba5025a73083ae16a301f"
+  },
+  {
+   "id": "index-counts",
+   "title": "Citewise index: excerpts per document",
+   "location": "chroma_db, collection sop_docs, metadata 'source' counted per document",
+   "revision": "git c4473d3, index of 2026-12-21",
+   "sha256": "30adf6ddf1b130d0997fab0c6c52aaa16aa2301dc7a5fe3e128f3ad993757ac2"
+  }
+ ],
+ "limits": [
+  "The searches and re-ranker scores are recorded from Citewise's own code on 21 Dec 2026 (commit c4473d3) for the FDA Food Code index. Another index, document set or code change gives different pages.",
+  "The model recomputes only the last retrieval step, annex weighting and page selection, from the recorded re-ranked list. It doesn't rerun the searches or the re-ranker.",
+  "Answers appear only where one was recorded, and only at the shipped settings of 8 pages with annex weighting on. The minimum-wage and chicken answers come from the 13 Dec 2026 eval run, whose page lists match those settings. The poultry answer is the README example; its settings aren't stated and it predates annex weighting, but its cited page 91 is the page Citewise reads first at the shipped settings. Other settings show \"not recorded\" because no language model ran.",
+  "The README doesn't say which model, date or settings produced its poultry answer.",
+  "Each strip shows the first 10 distinct pages of a list of 20 excerpts. The re-ranker scores whole excerpts; a page tile shows the score of its best excerpt. Pages from 195 on are labelled index (195-246) or annex (247 on); both get the 0.2 weight.",
+  "Low-scoring results can vary slightly between runs when search scores nearly tie; in a reviewer's re-run, the minimum-wage list's lower ranks changed once. The pages near the top were the same in every run."
+ ],
+ "claims": [
+  {
+   "id": "chunk-size",
+   "kind": "observed",
+   "steps": [
+    0
+   ],
+   "text": "Each excerpt is at most 512 tokens.",
+   "basis": "ingest.py splits pages with SentenceSplitter(chunk_size=512).",
+   "sources": [
+    "ingest-py"
+   ],
+   "passages": {
+    "ingest-py": "CHUNK_SIZE = 512 # tokens"
+   }
+  },
+  {
+   "id": "page-tag",
+   "kind": "observed",
+   "steps": [
+    0
+   ],
+   "text": "Pages are split one at a time, so every excerpt belongs to exactly one page and carries its page number.",
+   "basis": "page_documents() makes one Document per page with source and page metadata.",
+   "sources": [
+    "ingest-py"
+   ],
+   "passages": {
+    "ingest-py": "Splitting by page first means every chunk maps to exactly one page"
+   }
+  },
+  {
+   "id": "corpus-pages",
+   "kind": "observed",
+   "steps": [
+    0
+   ],
+   "text": "The FDA Food Code test corpus has 727 pages with text.",
+   "basis": "README test-corpus line.",
+   "sources": [
+    "readme"
+   ],
+   "passages": {
+    "readme": "(727 pages with text)"
+   }
+  },
+  {
+   "id": "corpus-chunks",
+   "kind": "observed",
+   "steps": [
+    0
+   ],
+   "text": "The Food Code makes up 1259 of the index's excerpts.",
+   "basis": "Excerpts in the Chroma collection whose source is the Food Code; the rest come from 4 other PDFs.",
+   "sources": [
+    "index-counts"
+   ],
+   "passages": {
+    "index-counts": "fda-food-code-2026.pdf: 1259"
+   }
+  },
+  {
+   "id": "question-poultry",
+   "kind": "observed",
+   "steps": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "text": "The example question asks what temperature poultry needs to be cooked to.",
+   "basis": "The README's example question, traced word for word.",
+   "sources": [
+    "trace"
+   ],
+   "passages": {
+    "trace": "[poultry] question: What temperature does poultry need to be cooked to?"
+   }
+  },
+  {
+   "id": "hybrid",
+   "kind": "observed",
+   "steps": [
+    1
+   ],
+   "text": "A meaning (vector) search and a keyword (BM25) search run on every question.",
+   "basis": "_retrieval() builds both retrievers and fuses them.",
+   "sources": [
+    "query-py"
+   ],
+   "passages": {
+    "query-py": "Hybrid retrieval: meaning-based (vector) search finds paraphrases, keyword"
+   }
+  },
+  {
+   "id": "candidates",
+   "kind": "observed",
+   "steps": [
+    1,
+    2,
+    6
+   ],
+   "text": "Each search proposes 20 excerpts, and the merged list keeps 20.",
+   "basis": "CANDIDATES is used for both retrievers and for the fusion retriever's similarity_top_k.",
+   "sources": [
+    "query-py"
+   ],
+   "passages": {
+    "query-py": "CANDIDATES = 20 # excerpts each retriever proposes before fusion"
+   }
+  },
+  {
+   "id": "rule-page",
+   "kind": "observed",
+   "steps": [
+    1,
+    4,
+    6
+   ],
+   "text": "Page 91 is the page with the poultry cooking rule.",
+   "basis": "The README example cites p. 91 for the poultry temperature.",
+   "sources": [
+    "readme"
+   ],
+   "passages": {
+    "readme": "(instantaneous) [fda-food-code-2026.pdf, p. 91]"
+   }
+  },
+  {
+   "id": "p91-fifth",
+   "kind": "observed",
+   "steps": [
+    1
+   ],
+   "text": "Page 91 is the fifth distinct page of the meaning search for the poultry question.",
+   "basis": "Fifth entry of the traced vector page list.",
+   "sources": [
+    "trace"
+   ],
+   "passages": {
+    "trace": "vector distinct pages: 459 643 473 457 91"
+   }
+  },
+  {
+   "id": "fusion",
+   "kind": "observed",
+   "steps": [
+    2
+   ],
+   "text": "The two lists are merged by reciprocal-rank fusion.",
+   "basis": "QueryFusionRetriever in reciprocal_rerank mode with no query rewriting.",
+   "sources": [
+    "query-py"
+   ],
+   "passages": {
+    "query-py": "reciprocal-rank fusion merges the lists"
+   }
+  },
+  {
+   "id": "reranker",
+   "kind": "observed",
+   "steps": [
+    2
+   ],
+   "text": "A re-ranker reads the question together with each excerpt and scores how well it answers it.",
+   "basis": "SentenceTransformerRerank with BAAI/bge-reranker-base keeps all 20 in its order.",
+   "sources": [
+    "query-py"
+   ],
+   "passages": {
+    "query-py": "A cross-encoder reads the question together with each candidate and"
+   }
+  },
+  {
+   "id": "score-scale",
+   "kind": "observed",
+   "steps": [
+    2
+   ],
+   "text": "Re-ranker scores run from 0 to 1.",
+   "basis": "search() docstring.",
+   "sources": [
+    "query-py"
+   ],
+   "passages": {
+    "query-py": "Each score is the re-ranker's (0-1)"
+   }
+  },
+  {
+   "id": "p91-top",
+   "kind": "observed",
+   "steps": [
+    2,
+    5
+   ],
+   "text": "For the poultry question an excerpt from page 91 is re-ranked first with a score of 0.8904.",
+   "basis": "First entry of the traced re-ranked list, 0.8904 rounded.",
+   "sources": [
+    "trace"
+   ],
+   "passages": {
+    "trace": "reranked (page score): 91:0.8904"
+   }
+  },
+  {
+   "id": "whole-page",
+   "kind": "observed",
+   "steps": [
+    3
+   ],
+   "text": "Each excerpt is replaced with its whole page because a rule can be split across two excerpts.",
+   "basis": "PageExpander docstring.",
+   "sources": [
+    "query-py"
+   ],
+   "passages": {
+    "query-py": "Giving the LLM the whole page keeps such rules intact."
+   }
+  },
+  {
+   "id": "dedupe",
+   "kind": "observed",
+   "steps": [
+    3
+   ],
+   "text": "A page that appears more than once is kept once, at its best rank.",
+   "basis": "PageExpander docstring.",
+   "sources": [
+    "query-py"
+   ],
+   "passages": {
+    "query-py": "Pages appearing more than once are kept only at their best rank"
+   }
+  },
+  {
+   "id": "top-k",
+   "kind": "observed",
+   "steps": [
+    3,
+    4
+   ],
+   "text": "The model reads the 8 best distinct pages.",
+   "basis": "TOP_K constant.",
+   "sources": [
+    "query-py"
+   ],
+   "passages": {
+    "query-py": "TOP_K = 8 # distinct pages the LLM reads"
+   }
+  },
+  {
+   "id": "annex-meaning",
+   "kind": "observed",
+   "steps": [
+    3
+   ],
+   "text": "Citewise treats index, annex and appendix pages as supplementary because they restate or comment on the rules.",
+   "basis": "Comment above SUPPLEMENT_HEADING, which matches Annex, Appendix or Index headings.",
+   "sources": [
+    "query-py"
+   ],
+   "passages": {
+    "query-py": "restate or comment on the rules"
+   }
+  },
+  {
+   "id": "annex-weight",
+   "kind": "observed",
+   "steps": [
+    3
+   ],
+   "text": "Annex pages are ranked as if they scored a fifth as well.",
+   "basis": "SUPPLEMENT_WEIGHT is applied to pages from the first annex heading on.",
+   "sources": [
+    "query-py"
+   ],
+   "passages": {
+    "query-py": "SUPPLEMENT_WEIGHT = 0.2"
+   }
+  },
+  {
+   "id": "order",
+   "kind": "simulated",
+   "steps": [
+    3
+   ],
+   "text": "With annex weighting, the poultry question reads pages 91, 98 and 135 first, ahead of annex pages 692 and 643.",
+   "basis": "simModel repeats PageExpander's weighting on the traced re-ranked list; it matches the traced pages read.",
+   "sources": [
+    "trace"
+   ],
+   "passages": {
+    "trace": "pages read 8 weight 0.2: 91 98 135 692 643 457 459 43"
+   },
+   "when": "preset",
+   "variant": "poultry",
+   "checks": [
+    {
+     "field": "readKey",
+     "eq": "91,98,135,692,643,457,459,43"
+    },
+    {
+     "field": "ruleRank",
+     "eq": 1
+    }
+   ]
+  },
+  {
+   "id": "annex-start",
+   "kind": "observed",
+   "steps": [
+    3,
+    6
+   ],
+   "text": "Citewise counts pages 195 and later as supplementary, so they get the reduced weight.",
+   "basis": "supplement_starts() finds the first Annex, Appendix or Index heading; for the Food Code that is page 195.",
+   "sources": [
+    "trace"
+   ],
+   "passages": {
+    "trace": "first supplementary (annex) page: 195"
+   }
+  },
+  {
+   "id": "model-default",
+   "kind": "observed",
+   "steps": [
+    4
+   ],
+   "text": "The default answer model is qwen3:8b, run locally.",
+   "basis": "LLM_MODEL default in settings.py.",
+   "sources": [
+    "settings-py"
+   ],
+   "passages": {
+    "settings-py": "LLM_MODEL = os.getenv(\"LLM_MODEL\", \"qwen3:8b\")"
+   }
+  },
+  {
+   "id": "cite-label",
+   "kind": "observed",
+   "steps": [
+    4
+   ],
+   "text": "Each page arrives with a ready-made label naming its file and page, and the prompt says to copy it after each sentence that uses it.",
+   "basis": "cite_as metadata set in PageExpander and the QA_PROMPT rule.",
+   "sources": [
+    "query-py"
+   ],
+   "passages": {
+    "query-py": "After each sentence that uses an excerpt, copy that excerpt's cite_as label exactly"
+   }
+  },
+  {
+   "id": "readme-answer",
+   "kind": "observed",
+   "steps": [
+    4
+   ],
+   "text": "The README's example answer is 74°C (165°F), citing page 91.",
+   "basis": "README example. The README does not say which model or date produced it.",
+   "sources": [
+    "readme"
+   ],
+   "passages": {
+    "readme": "A: Poultry must be cooked to 74°C (165°F) or above for less than 1 second (instantaneous) [fda-food-code-2026.pdf, p. 91]."
+   }
+  },
+  {
+   "id": "refusal-rule",
+   "kind": "observed",
+   "steps": [
+    5
+   ],
+   "text": "When the pages don't contain the answer, the prompt tells the model to reply with one fixed sentence.",
+   "basis": "QA_PROMPT rule using NO_ANSWER.",
+   "sources": [
+    "query-py"
+   ],
+   "passages": {
+    "query-py": "If the excerpts do not contain the answer, reply exactly"
+   }
+  },
+  {
+   "id": "only-pages",
+   "kind": "observed",
+   "steps": [
+    5
+   ],
+   "text": "The model is told to use only facts from the pages it read.",
+   "basis": "QA_PROMPT rule.",
+   "sources": [
+    "query-py"
+   ],
+   "passages": {
+    "query-py": "Use only facts stated in the excerpts."
+   }
+  },
+  {
+   "id": "wage-score",
+   "kind": "observed",
+   "steps": [
+    5
+   ],
+   "text": "For the minimum-wage question the best excerpt scores 0.2068.",
+   "basis": "First entry of the traced re-ranked list, 0.2068 rounded.",
+   "sources": [
+    "trace"
+   ],
+   "passages": {
+    "trace": "reranked (page score): 673:0.2068"
+   }
+  },
+  {
+   "id": "run-date",
+   "kind": "observed",
+   "steps": [
+    5,
+    6
+   ],
+   "text": "The test run started on 2026-12-13 with qwen3:8b, that is 13 December 2026.",
+   "basis": "Run settings in the eval file.",
+   "sources": [
+    "eval-run"
+   ],
+   "passages": {
+    "eval-run": "\"started\": \"2026-12-13T17:40:17\", \"model\": \"qwen3:8b\""
+   }
+  },
+  {
+   "id": "wage-run",
+   "kind": "observed",
+   "steps": [
+    5
+   ],
+   "text": "In that run, the minimum-wage answer was: The documents provided don't cover this.",
+   "basis": "Recorded answer in the eval file.",
+   "sources": [
+    "eval-run"
+   ],
+   "passages": {
+    "eval-run": "\"answer\": \"The documents provided don't cover this.\""
+   }
+  },
+  {
+   "id": "kw-annex",
+   "kind": "observed",
+   "steps": [
+    6
+   ],
+   "text": "For the chicken question the keyword search's distinct pages begin 581 582 691 711 587 624 337 615 612 588, and the re-ranked list begins 581 337 587.",
+   "basis": "Every listed page is 195 or later.",
+   "sources": [
+    "trace"
+   ],
+   "passages": {
+    "trace": "bm25 distinct pages: 581 582 691 711 587 624 337 615 612 588"
+   }
+  },
+  {
+   "id": "chicken-miss",
+   "kind": "simulated",
+   "steps": [
+    6
+   ],
+   "text": "For the chicken question page 91 is not among the pages read, even at 12 pages.",
+   "basis": "p. 91 is not in the traced re-ranked list, so no page count or weighting brings it in.",
+   "sources": [
+    "trace"
+   ],
+   "passages": {
+    "trace": "pages read 12 weight 0.2: 581 337 587 711 582 588 691 692 457 643 624 459"
+   },
+   "when": "preset",
+   "variant": "chicken",
+   "checks": [
+    {
+     "field": "ruleRead",
+     "eq": false
+    }
+   ]
+  },
+  {
+   "id": "chicken-run",
+   "kind": "observed",
+   "steps": [
+    6
+   ],
+   "text": "In the test run the chicken answer cited annex page 587.",
+   "basis": "Recorded answer in the eval file.",
+   "sources": [
+    "eval-run"
+   ],
+   "passages": {
+    "eval-run": "[fda-food-code-2026.pdf, p. 587]"
+   }
+  },
+  {
+   "id": "challenge",
+   "kind": "simulated",
+   "steps": [
+    6
+   ],
+   "text": "Only the poultry question at 3 pages with the 0.2 weight reads no index or annex pages: 91, 98 and 135, all from the main code.",
+   "basis": "Checked across all 3 questions, 4 page counts and both weightings; matches the traced pages read.",
+   "sources": [
+    "trace"
+   ],
+   "passages": {
+    "trace": "pages read 3 weight 0.2: 91 98 135"
+   },
+   "when": "success",
+   "checks": [
+    {
+     "field": "variant",
+     "eq": "poultry"
+    },
+    {
+     "field": "annexRead",
+     "eq": 0
+    },
+    {
+     "field": "readKey",
+     "eq": "91,98,135"
+    }
+   ]
+  },
+  {
+   "id": "round-89",
+   "kind": "derived",
+   "steps": [
+    2,
+    5
+   ],
+   "text": "A score of 0.8904 rounds to 0.89.",
+   "basis": "Rounded to two decimal places: 0.8904 → 0.89."
+  },
+  {
+   "id": "round-21",
+   "kind": "derived",
+   "steps": [
+    5
+   ],
+   "text": "A score of 0.2068 rounds to 0.21.",
+   "basis": "Rounded to two decimal places: 0.2068 → 0.21."
+  },
+  {
+   "id": "kw-count",
+   "kind": "derived",
+   "steps": [
+    6
+   ],
+   "text": "Those 10 keyword pages, and the first 3 re-ranked pages, are all page 247 or later, so all are annex pages.",
+   "basis": "Each of 581, 582, 691, 711, 587, 624, 337, 615, 612, 588 is at least 247, where Annex 1 starts."
+  },
+  {
+   "id": "index-start",
+   "kind": "observed",
+   "steps": [
+    3,
+    6
+   ],
+   "sources": [
+    "pages"
+   ],
+   "passages": {
+    "pages": "page 195: ## Index"
+   },
+   "text": "Page 195 starts the Food Code's index.",
+   "basis": "Opening heading of page 195 in Citewise's page text."
+  },
+  {
+   "id": "annexes-start",
+   "kind": "observed",
+   "steps": [
+    3,
+    6
+   ],
+   "sources": [
+    "pages"
+   ],
+   "passages": {
+    "pages": "page 247: ## Annex 1. Compliance and Enforcement"
+   },
+   "text": "Annex 1 starts on page 247, so pages from 247 on are annexes and the index runs up to it.",
+   "basis": "Opening heading of page 247; page 246 is blank."
+  },
+  {
+   "id": "chicken-vec",
+   "kind": "observed",
+   "steps": [
+    6
+   ],
+   "sources": [
+    "trace"
+   ],
+   "passages": {
+    "trace": "vector distinct pages: 459 643 711 457 462 456 473 305 692 613 100 486 461 302 98 91 96 93"
+   },
+   "text": "For the chicken question, meaning search lists page 91 near the end of its distinct pages: 459 643 711 457 462 456 473 305 692 613 100 486 461 302 98 91 96 93.",
+   "basis": "91 is the 16th of 18 distinct pages in the traced chicken vector list."
+  },
+  {
+   "id": "chicken-fused",
+   "kind": "observed",
+   "steps": [
+    6
+   ],
+   "sources": [
+    "trace"
+   ],
+   "passages": {
+    "trace": "fused distinct pages: 711 643 305 692 459 581 582 691 457 462 587 624 456 337 615 473 612 588"
+   },
+   "text": "The merged list for the chicken question holds the pages 711 643 305 692 459 581 582 691 457 462 587 624 456 337 615 473 612 588.",
+   "basis": "Traced chicken fused list."
+  },
+  {
+   "id": "chicken-lost",
+   "kind": "derived",
+   "steps": [
+    6
+   ],
+   "text": "Page 91 is in the chicken meaning-search list but not in the merged list, so it is lost at the merge into 20 and the re-ranker never sees it.",
+   "basis": "Compare the chicken-vec and chicken-fused page lists: 91 is in the first and absent from the second."
+  }
+ ],
+ "coverage": [
+  {
+   "title": [
+    "corpus-pages",
+    "page-tag"
+   ],
+   "narration": [
+    "chunk-size",
+    "page-tag",
+    "corpus-pages",
+    "corpus-chunks",
+    "question-poultry"
+   ],
+   "callout.0": [
+    "page-tag"
+   ]
+  },
+  {
+   "title": [
+    "hybrid",
+    "candidates"
+   ],
+   "narration": [
+    "hybrid",
+    "candidates",
+    "rule-page",
+    "p91-fifth"
+   ],
+   "callout.0": [
+    "p91-fifth",
+    "rule-page"
+   ]
+  },
+  {
+   "title": [
+    "reranker",
+    "fusion",
+    "candidates"
+   ],
+   "narration": [
+    "fusion",
+    "candidates",
+    "reranker",
+    "score-scale",
+    "p91-top",
+    "round-89"
+   ],
+   "callout.0": [
+    "p91-top",
+    "round-89"
+   ]
+  },
+  {
+   "title": [
+    "whole-page",
+    "top-k"
+   ],
+   "narration": [
+    "whole-page",
+    "dedupe",
+    "top-k",
+    "annex-meaning",
+    "annex-weight",
+    "order",
+    "annex-start",
+    "index-start",
+    "annexes-start"
+   ],
+   "callout.0": [
+    "order"
+   ]
+  },
+  {
+   "title": [
+    "cite-label"
+   ],
+   "narration": [
+    "model-default",
+    "top-k",
+    "cite-label",
+    "readme-answer",
+    "rule-page"
+   ],
+   "callout.0": [
+    "cite-label",
+    "readme-answer"
+   ]
+  },
+  {
+   "title": [
+    "refusal-rule",
+    "wage-score"
+   ],
+   "narration": [
+    "wage-score",
+    "p91-top",
+    "only-pages",
+    "refusal-rule",
+    "run-date",
+    "wage-run",
+    "round-89",
+    "round-21"
+   ],
+   "callout.0": [
+    "refusal-rule",
+    "wage-run"
+   ]
+  },
+  {
+   "title": [
+    "chicken-miss",
+    "rule-page"
+   ],
+   "narration": [
+    "chicken-miss",
+    "chicken-vec",
+    "chicken-fused",
+    "candidates",
+    "kw-annex",
+    "kw-count",
+    "annexes-start",
+    "chicken-run",
+    "run-date",
+    "chicken-lost"
+   ],
+   "callout.0": [
+    "chicken-run",
+    "annexes-start"
+   ],
+   "prompt": [
+    "challenge",
+    "index-start",
+    "annexes-start"
+   ],
+   "success": [
+    "challenge"
+   ]
+  }
+ ],
+ "cases": [
+  {
+   "id": "poultry-8",
+   "claim": "order",
+   "step": 3,
+   "variant": "poultry",
+   "params": {
+    "pagesRead": 8,
+    "annexDownweight": 1
+   },
+   "basis": "Traced pages read at 8 pages, weight 0.2: 91 98 135 692 643 457 459 43.",
+   "checks": [
+    {
+     "field": "readKey",
+     "eq": "91,98,135,692,643,457,459,43"
+    },
+    {
+     "field": "ruleRank",
+     "eq": 1
+    }
+   ]
+  },
+  {
+   "id": "chicken-8",
+   "claim": "chicken-miss",
+   "step": 6,
+   "variant": "chicken",
+   "params": {
+    "pagesRead": 8,
+    "annexDownweight": 1
+   },
+   "basis": "Traced pages read 581 337 587 711 582 588 691 692; 91 absent.",
+   "checks": [
+    {
+     "field": "ruleRead",
+     "eq": false
+    },
+    {
+     "field": "readKey",
+     "eq": "581,337,587,711,582,588,691,692"
+    }
+   ],
+   "accepted": false
+  },
+  {
+   "id": "chicken-12",
+   "claim": "chicken-miss",
+   "step": 6,
+   "variant": "chicken",
+   "params": {
+    "pagesRead": 12,
+    "annexDownweight": 0
+   },
+   "basis": "Traced pages read at 12, weight 1.0 still lack 91.",
+   "checks": [
+    {
+     "field": "ruleRead",
+     "eq": false
+    }
+   ],
+   "accepted": false
+  },
+  {
+   "id": "rule-only",
+   "claim": "challenge",
+   "step": 6,
+   "variant": "poultry",
+   "params": {
+    "pagesRead": 3,
+    "annexDownweight": 1
+   },
+   "basis": "Traced pages read at 3, weight 0.2: 91 98 135, all before page 195.",
+   "checks": [
+    {
+     "field": "annexRead",
+     "eq": 0
+    },
+    {
+     "field": "readKey",
+     "eq": "91,98,135"
+    }
+   ],
+   "accepted": true
+  },
+  {
+   "id": "no-weight",
+   "claim": "challenge",
+   "step": 6,
+   "variant": "poultry",
+   "params": {
+    "pagesRead": 3,
+    "annexDownweight": 0
+   },
+   "basis": "Traced pages read at 3, weight 1.0: 91 692 643; two annex pages.",
+   "checks": [
+    {
+     "field": "annexRead",
+     "eq": 2
+    }
+   ],
+   "accepted": false
+  },
+  {
+   "id": "five-pages",
+   "claim": "challenge",
+   "step": 6,
+   "variant": "poultry",
+   "params": {
+    "pagesRead": 5,
+    "annexDownweight": 1
+   },
+   "basis": "Traced pages read at 5, weight 0.2: 91 98 135 692 643; two annex pages.",
+   "checks": [
+    {
+     "field": "annexRead",
+     "eq": 2
+    }
+   ],
+   "accepted": false
+  },
+  {
+   "id": "wage-3",
+   "claim": "challenge",
+   "step": 6,
+   "variant": "wage",
+   "params": {
+    "pagesRead": 3,
+    "annexDownweight": 1
+   },
+   "basis": "Traced pages read 673 330 661, all annex pages.",
+   "checks": [
+    {
+     "field": "annexRead",
+     "eq": 3
+    }
+   ],
+   "accepted": false
+  }
+ ]
+}
