@@ -1,0 +1,4 @@
+Extract of eval/runs-foodcode-questions/20261213-174017_qwen3_8b.json (run settings and two results).
+run: {"started": "2026-12-13T17:40:17", "model": "qwen3:8b", "mode": "local", "thinking": false, "judge": "gemma3:27b", "judge_context": 16384, "embed_model": "nomic-embed-text", "rerank_model": "BAAI/bge-reranker-base", "top_k": 8, "questions_file": "eval/uploads/foodcode-questions.jsonl", "answering_seconds": 340, "judging_seconds": 7249}
+result: {"question": "What temperature must chicken be cooked to?", "answerable": true, "answer": "Chicken must be cooked to an internal temperature of 165\u00b0F [fda-food-code-2026.pdf, p. 587].", "retrieved_pages": [581, 337, 587, 711, 582, 588, 691, 692], "cited_pages": [587]}
+result: {"question": "What is the federal minimum wage for food service workers?", "answerable": false, "answer": "The documents provided don't cover this.", "retrieved_pages": [673, 330, 661, 5, 371, 439, 581, 415], "cited_pages": []}
