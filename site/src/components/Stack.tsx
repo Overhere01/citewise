@@ -65,7 +65,10 @@ export function Stack() {
     const canvas = dustRef.current!;
     const ctx = canvas.getContext('2d')!;
     let seed = 11;
-    const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const rand = () => {
+      seed = (seed * 16807) % 2147483647;
+      return seed / 2147483647;
+    };
     const motes: Mote[] = Array.from({length: 120}, () => ({x: rand(), y: rand(), r: 0.4 + rand() * 1.4, s: 0.3 + rand(), a: 0.15 + rand() * 0.5}));
     let lastP = -1;
     let lastTime = 0;
@@ -221,6 +224,7 @@ export function Stack() {
             </span>
           </div>
         </div>
+        {/* biome-ignore lint/a11y/noAriaHiddenOnFocusable: a canvas without tabIndex can't take focus */}
         <canvas ref={dustRef} aria-hidden="true" className="pointer-events-none absolute inset-0 size-full" />
 
         {/* HUD. */}

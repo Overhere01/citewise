@@ -1,0 +1,11 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "files": { "includes": ["src/**", "index.html", "vite.config.ts"] },
+  "formatter": { "enabled": false },
+  "linter": {
+    "domains": { "react": "recommended" },
+    "rules": { "style": "off", "suspicious": { "noArrayIndexKey": "off" } }
+  },
+  "assist": { "enabled": false },
+  "css": { "parser": { "tailwindDirectives": true } }
+}

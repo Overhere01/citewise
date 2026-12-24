@@ -19,7 +19,7 @@ export function startScroll(reducedMotion: boolean): () => void {
   let raf = 0;
   const loop = (time: number) => {
     lenis?.raf(time);
-    subscribers.forEach((fn) => fn(time));
+    for (const fn of subscribers) fn(time);
     raf = requestAnimationFrame(loop);
   };
   raf = requestAnimationFrame(loop);
