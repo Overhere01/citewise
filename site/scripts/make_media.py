@@ -181,7 +181,7 @@ def layer_edges(W: int, H: int) -> Image.Image:
     ph = int(H * (1.15 if not tall else 0.62))
     # In the portrait cut the pages sit further out, so page 91 stays clear.
     xs = (-0.06, 1.06) if not tall else (-0.42, 1.42)
-    for i, (x, a, pg) in enumerate([(xs[0], 9, 61), (xs[1], -11, 233)]):
+    for x, a, pg in [(xs[0], 9, 61), (xs[1], -11, 233)]:
         page = dim(render(pg, ph), 0.42)
         sprite = with_shadow(page, blur=40, alpha=220).filter(ImageFilter.GaussianBlur(16))
         place(img, sprite, W * x, H * (0.55 if not tall else 0.5), a)
