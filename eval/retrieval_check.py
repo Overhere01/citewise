@@ -60,7 +60,7 @@ def main() -> None:
         v, b = vector.retrieve(qb), bm25.retrieve(qb)
         fused = retriever.retrieve(qb)
         final = expand.postprocess_nodes(rerank.postprocess_nodes(fused, qb), qb)
-        ranks = {s: rank(expected, pages_of(n, keys is not None)) for s, n in zip(stages, [v, b, fused, final])}
+        ranks = {s: rank(expected, pages_of(n, keys is not None)) for s, n in zip(stages, [v, b, fused, final], strict=True)}
         for s in stages:
             found[s] += ranks[s] is not None
         if ranks["final"] is None:

@@ -512,9 +512,9 @@ def chart_targets(models: list[dict], path: Path) -> None:
     fig, axes = plt.subplots(rows, 2, figsize=(7.5, 1.6 + rows * (0.55 + 0.32 * len(models))), sharex=True)
     names = [m["model"] for m in models]
     ys = list(range(len(models)))[::-1]
-    for ax, (key, label, target, kind) in zip(axes.flat, TARGETS):
+    for ax, (key, _, target, kind) in zip(axes.flat, TARGETS, strict=False):  # an odd count leaves a spare panel
         ax.axvline(target, color="#6b7280", linestyle="--", linewidth=1)
-        for y, m in zip(ys, models):
+        for y, m in zip(ys, models, strict=True):
             v = m["measures"][key]
             if v["mean"] is None:
                 continue

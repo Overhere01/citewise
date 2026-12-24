@@ -232,7 +232,7 @@ def _stored_nodes(collection) -> list[TextNode]:
     """Rebuild the chunk nodes from Chroma so BM25 indexes exactly what was ingested."""
     data = collection.get(include=["metadatas", "documents"])
     nodes = []
-    for meta, text in zip(data["metadatas"], data["documents"]):
+    for meta, text in zip(data["metadatas"], data["documents"], strict=True):
         node = metadata_dict_to_node(meta)
         node.set_content(text)
         nodes.append(node)
@@ -302,7 +302,7 @@ def main() -> None:
     try:
         result = ask(" ".join(args.question), model=args.model)
     except IndexMissingError as e:
-        raise SystemExit(str(e))
+        raise SystemExit(str(e)) from None
     print(result.text)
     print("\nRetrieved excerpts:")
     for s in result.sources:

@@ -26,8 +26,9 @@ export function useReveals<T extends HTMLElement>() {
       {rootMargin: '0px 0px -10% 0px'},
     );
 
-    const watch = () =>
-      root.querySelectorAll('[data-reveal]:not(.is-in)').forEach((el) => io.observe(el));
+    const watch = () => {
+      for (const el of root.querySelectorAll('[data-reveal]:not(.is-in)')) io.observe(el);
+    };
     watch();
 
     // Pick up anything React adds later.

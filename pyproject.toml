@@ -30,3 +30,12 @@ sop-assistant = "sop_assistant:main"
 [build-system]
 requires = ["uv_build>=0.13.9,<0.14.0"]
 build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "ruff>=0.17.8",
+]
+
+[tool.ruff.lint]
+# Likely bugs only (syntax errors, Pyflakes, bugbear); no style or formatting rules.
+select = ["E9", "F", "B"]

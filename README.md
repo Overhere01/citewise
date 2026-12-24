@@ -93,6 +93,9 @@ committed in `data/processed/`, so only the embedding step runs. The first
 question downloads the re-ranker (about 90 MB) from Hugging Face; after that,
 Hugging Face models load from the local cache only.
 
+If you change the Python code, `uv run ruff check` looks for likely bugs (rules in
+`pyproject.toml`).
+
 ## Usage
 
 **Desktop launcher:** double-click `Citewise.command`. A Terminal window

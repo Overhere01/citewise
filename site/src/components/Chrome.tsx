@@ -36,6 +36,7 @@ export function Header() {
   return (
     <header className="fixed inset-x-0 top-0 z-50 text-white">
       <div className="flex items-center justify-between px-4 pt-4 sm:px-6 sm:pt-5 md:px-[3vw]">
+        {/* biome-ignore lint/a11y/useValidAnchor: a real in-page link; go() only smooths the scroll */}
         <a href="#top" onClick={(e) => go(e)} className="flex items-center gap-2" aria-label={`${brand.name} — back to top`}>
           <Mark className="size-6" />
           <span className="font-display text-[1.25rem] tracking-[-0.01em]">{brand.name}</span>
@@ -79,6 +80,7 @@ export function Footer() {
           {brand.name} · MIT
         </span>
         <span>Pages shown: FDA Food Code 2026, a US government work in the public domain</span>
+        {/* biome-ignore lint/a11y/useValidAnchor: a real in-page link; go() only smooths the scroll */}
         <a href="#top" onClick={(e) => go(e)} className="hover:text-white">
           Back to the top ↑
         </a>
