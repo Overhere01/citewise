@@ -23,7 +23,7 @@ The "MCP" in the name is a standard way to plug extra tools into an AI assistant
 | **Computer** | Mac with an Apple chip (M1 or later). Intel Macs aren't supported, and the project is built for Macs, not Windows or Linux |
 | **macOS** | 15 Sequoia or newer |
 | **Memory** | 8 GB should be enough, and 16 GB is more comfortable (estimate) |
-| **Free disk space** | About 2 GB (estimate), including the 113 MB detection model |
+| **Free disk space** | About 1 GB, including the 113 MB detection model |
 | **Graphics card** | Nothing extra |
 | **Internet** | For setup only, though your AI assistant may still need a connection |
 
